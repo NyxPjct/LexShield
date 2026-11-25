@@ -1,0 +1,65 @@
+name: LexShield CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_DB: lexshield_tests
+          POSTGRES_USER: lexshield
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U lexshield -d lexshield_tests"
+          --health-interval=3s --health-timeout=3s --health-retries=10
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      TEST_DATABASE_URL: postgresql+psycopg://lexshield:ci-only@127.0.0.1:5432/lexshield_tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.9'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr-eng tesseract-ocr-por fonts-dejavu-core
+      - name: API and worker
+        working-directory: backend
+        run: |
+          uv sync --locked --python 3.12
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pyright app
+          uv run python -m compileall -q app migrations
+          uv run pytest -q
+      - name: Web and API contract
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          ../../backend/.venv/bin/python -c 'import sys,json; sys.path.insert(0,"../../backend"); from app.main import app; print(json.dumps(app.openapi()))' > /tmp/openapi.json
+          npx --no-install openapi-typescript /tmp/openapi.json -o app/lib/contracts.ts
+          git diff --exit-code -- app/lib/contracts.ts
+          npm run build
+          npx --no-install playwright install --with-deps chromium
+      - name: Start application and run browser tests
+        run: |
+          (
+            cd backend
+            uv run alembic upgrade head
+            uv run uvicorn app.main:app --port 8010 --no-access-log > /tmp/lexshield-api.log 2>&1 &
+            uv run python -m app.worker > /tmp/lexshield-worker.log 2>&1 &
+          )
+          cd apps/web
+          npm start > /tmp/lexshield-web.log 2>&1 &
+          curl --retry 25 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3000/api/v1/health
+          npx --no-install playwright test

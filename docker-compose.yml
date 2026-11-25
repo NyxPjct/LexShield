@@ -1,0 +1,73 @@
+x-backend: &backend
+  build: ./backend
+  environment:
+    DB_HOST: db
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+    MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-50}
+    TEMP_DOCUMENT_TTL_HOURS: ${TEMP_DOCUMENT_TTL_HOURS:-24}
+    OCR_LANG: ${OCR_LANG:-por}
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_USER: lexshield
+      POSTGRES_DB: lexshield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lexshield", "-d", "lexshield"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-50}
+      TEMP_DOCUMENT_TTL_HOURS: ${TEMP_DOCUMENT_TTL_HOURS:-24}
+      AI_ENABLED: ${AI_ENABLED:-false}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-50}
+      OCR_LANG: ${OCR_LANG:-por}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      REVIEWED_SOURCE_CATALOG: ${REVIEWED_SOURCE_CATALOG:-}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build: ./apps/web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  postgres-data:

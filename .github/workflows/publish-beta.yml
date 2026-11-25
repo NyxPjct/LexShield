@@ -1,0 +1,58 @@
+name: Publicar LexShield AI Beta 1
+
+on:
+  push:
+    branches:
+      - release/v0.1.0-beta.1
+    paths:
+      - .github/workflows/publish-beta.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-v0.1.0-beta.1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Criar pré-lançamento para a tag existente
+        run: |
+          if gh release view v0.1.0-beta.1 --json isPrerelease,url; then
+            exit 0
+          fi
+          cat > /tmp/release-notes.md <<'NOTES'
+          Primeira versão de teste do LexShield AI, da Nyx Project R.
+
+          - Cadastre-se e importe PDFs, imagens ou texto para análise.
+          - Acompanhe a extração e consulte os trechos sinalizados com referência à página.
+          - Escolha manter o resultado, deixar expirar ou excluir o documento e seus derivados.
+
+          Para experimentar, use o contrato fictício do repositório. Consulte o README para executar com Docker e docs/VALIDATION.md para ver os testes.
+
+          A triagem local funciona sem credenciais. A IA complementar depende de configuração da OpenAI. Use documentos fictícios nesta versão de teste.
+          NOTES
+          gh release create v0.1.0-beta.1 --verify-tag --prerelease \
+            --title 'LexShield AI 0.1.0 Beta 1' --notes-file /tmp/release-notes.md
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.1.0-beta.1
+      - name: Registrar a publicação verificada
+        run: |
+          release_url="$(gh release view v0.1.0-beta.1 --json isPrerelease,url --jq 'select(.isPrerelease) | .url')"
+          test -n "$release_url"
+          notes_ref=refs/notes/lexshield-releases
+          if git ls-remote --exit-code origin "$notes_ref"; then
+            git fetch origin "$notes_ref:$notes_ref"
+          fi
+          if ! git notes --ref="$notes_ref" show HEAD >/dev/null 2>&1; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+              notes --ref="$notes_ref" add -m "$release_url" HEAD
+            git push origin "$notes_ref"
+          fi

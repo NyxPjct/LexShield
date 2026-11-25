@@ -40,3 +40,19 @@ jobs:
           NOTES
           gh release create v0.1.0-beta.1 --verify-tag --prerelease \
             --title 'LexShield AI 0.1.0 Beta 1' --notes-file /tmp/release-notes.md
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.1.0-beta.1
+      - name: Registrar a publicação verificada
+        run: |
+          release_url="$(gh release view v0.1.0-beta.1 --json isPrerelease,url --jq 'select(.isPrerelease) | .url')"
+          test -n "$release_url"
+          notes_ref=refs/notes/lexshield-releases
+          if git ls-remote --exit-code origin "$notes_ref"; then
+            git fetch origin "$notes_ref:$notes_ref"
+          fi
+          if ! git notes --ref="$notes_ref" show HEAD >/dev/null 2>&1; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+              notes --ref="$notes_ref" add -m "$release_url" HEAD
+            git push origin "$notes_ref"
+          fi

@@ -1,0 +1,24 @@
+name: Publicar PDF corrigido da Beta 2
+on:
+  push:
+    branches: [release/beta2-pdf-fixture]
+    paths: [.github/workflows/publish-beta2-fixture.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Adicionar PDF corrigido à release
+        run: |
+          name=contrato-ficticio-corrigido.pdf
+          if ! gh release view v0.1.0-beta.2 --json assets --jq '.assets[].name' | grep -Fx "$name"; then
+            cp apps/web/tests/fixtures/contrato-ficticio.pdf "$RUNNER_TEMP/$name"
+            gh release upload v0.1.0-beta.2 "$RUNNER_TEMP/$name"
+          fi
+          gh release view v0.1.0-beta.2 --json assets --jq '.assets[] | select(.name == "contrato-ficticio-corrigido.pdf") | .url'

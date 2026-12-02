@@ -64,13 +64,25 @@ def claim_scope(job: Document):
     return (Document.id == job.id, Document.lease == job.lease, Document.lease_until > now(), active())
 
 
+def extraction_path() -> str:
+    if os.name != "nt":
+        return os.defpath
+
+    paths: list[str] = []
+    if tesseract := os.getenv("LEXSHIELD_TESSERACT"):
+        paths.append(str(Path(tesseract).parent))
+    if windows := os.getenv("SYSTEMROOT"):
+        paths.extend([str(Path(windows) / "System32"), windows])
+    return os.pathsep.join(paths) or os.defpath
+
+
 def extract(job: Document) -> tuple[list[dict], list[Page]]:
     with tempfile.TemporaryDirectory(prefix="lexshield-") as folder:
         path = Path(folder)
         source = path / "input"
         source.write_bytes(job.content)
         safe_env = {
-            "PATH": os.defpath,
+            "PATH": extraction_path(),
             "MAX_DOCUMENT_PAGES": str(MAX_PAGES),
             "OCR_LANG": OCR_LANG,
             "OMP_THREAD_LIMIT": "1",
@@ -78,7 +90,19 @@ def extract(job: Document) -> tuple[list[dict], list[Page]]:
             "TMP": folder,
             "TEMP": folder,
         }
-        for name in ("TESSDATA_PREFIX", "LEXSHIELD_TESSERACT", "SYSTEMROOT", "WINDIR"):
+        for name in (
+            "TESSDATA_PREFIX",
+            "LEXSHIELD_TESSERACT",
+            "LEXSHIELD_OCR_DIAGNOSTICS",
+            "SYSTEMROOT",
+            "WINDIR",
+            "SystemDrive",
+            "COMSPEC",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "PROGRAMDATA",
+        ):
             if value := os.getenv(name):
                 safe_env[name] = value
         command = (

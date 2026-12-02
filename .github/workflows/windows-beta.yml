@@ -85,6 +85,7 @@ jobs:
           $destination = Join-Path $env:RUNNER_TEMP 'lexshield-installed'
           $install = Start-Process $installer -ArgumentList "/S /D=$destination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Instalador retornou $($install.ExitCode)" }
+          apps/desktop/scripts/verify-ocr.ps1 -TemporaryDirectory $env:RUNNER_TEMP -Root "$destination/resources/lexshield" -RunName installed
           $env:LEXSHIELD_SMOKE_PDF = Resolve-Path 'apps/web/tests/fixtures/contrato-ficticio.pdf'
           $env:LEXSHIELD_SMOKE_IMAGE = Join-Path $env:RUNNER_TEMP 'lexshield-ficticio.png'
           $env:LEXSHIELD_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'lexshield-smoke.txt'
@@ -114,6 +115,9 @@ jobs:
           printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/lexshield-build-note.txt"
           if test -f "$RUNNER_TEMP/lexshield-ocr-note.txt"; then
             cat "$RUNNER_TEMP/lexshield-ocr-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          if test -f "$RUNNER_TEMP/lexshield-ocr-error.txt"; then
+            cat "$RUNNER_TEMP/lexshield-ocr-error.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
           fi
           if test -f "$RUNNER_TEMP/lexshield-smoke.txt"; then
             cat "$RUNNER_TEMP/lexshield-smoke.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"

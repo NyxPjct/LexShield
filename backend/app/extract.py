@@ -41,6 +41,8 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
                 "-c",
                 "tessedit_create_tsv=1",
             ]
+            if tessdata := os.getenv("TESSDATA_PREFIX"):
+                command.extend(["--tessdata-dir", tessdata])
             # A frozen engine changes the DLL search path for Windows children.
             # Restore the normal loader search for the separate Tesseract bundle.
             if os.name == "nt" and getattr(sys, "frozen", False):
@@ -55,7 +57,16 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
             else:
                 run_tesseract(command)
             output = result.with_suffix(".tsv").read_text(encoding="utf-8")
-    except (OSError, subprocess.SubprocessError, UnicodeError):
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        if diagnostics := os.getenv("LEXSHIELD_OCR_DIAGNOSTICS"):
+            executable = Path(os.getenv("LEXSHIELD_TESSERACT", "tesseract"))
+            language = Path(os.getenv("TESSDATA_PREFIX", "")) / f"{OCR_LANG}.traineddata"
+            Path(diagnostics).write_text(
+                f"OCR error={type(error).__name__} returncode={getattr(error, 'returncode', None)} "
+                f"winerror={getattr(error, 'winerror', None)} exe={executable.is_file()} "
+                f"model={language.is_file()}\n",
+                encoding="utf-8",
+            )
         return "", "ocr_unavailable", None
     words = [
         row

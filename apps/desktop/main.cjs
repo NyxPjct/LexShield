@@ -70,6 +70,7 @@ async function startServices() {
     REVIEWED_SOURCE_CATALOG: smoke ? "" : fromEnvironment("REVIEWED_SOURCE_CATALOG"),
     OCR_LANG: "por",
     PYTHONUTF8: "1",
+    LEXSHIELD_OCR_DIAGNOSTICS: smoke ? fromEnvironment("LEXSHIELD_OCR_DIAGNOSTICS") : "",
   };
   backend = spawn(path.join(root, "backend", isWindows ? "lexshield-engine.exe" : "lexshield-engine"), [], {
     cwd: storage,

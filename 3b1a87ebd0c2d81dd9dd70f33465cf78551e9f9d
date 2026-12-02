@@ -1,0 +1,2 @@
+status=failure web=success engine=success ocr=success nsis=success teste=failure
+FAIL: Trecho ausente de digitalizado.png

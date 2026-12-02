@@ -43,7 +43,7 @@ jobs:
         id: engine
         env:
           UV_PYTHON: '3.12'
-        run: bash apps/desktop/scripts/build-engine.sh
+        run: uv run --directory backend --locked --no-dev --with pyinstaller==6.22.3 python ../apps/desktop/scripts/build-engine.py
       - name: Empacotar OCR em português
         id: ocr
         shell: pwsh
@@ -54,6 +54,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npm ci --prefix apps/desktop
+          node apps/desktop/node_modules/electron/install.js
           npm run check --prefix apps/desktop
           npm run package:win --prefix apps/desktop
       - name: Instalar e testar PDF, OCR e exclusão

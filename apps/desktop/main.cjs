@@ -101,7 +101,7 @@ async function startServices() {
   const backendPort = await apiPort;
   let origin;
   bridge = http.createServer((request, response) => {
-    if (!request.url?.startsWith("/") || request.url.startsWith("//") ||
+    if (!origin || !request.url?.startsWith("/") || request.url.startsWith("//") ||
         request.headers.host !== new URL(origin).host ||
         (request.headers.origin && request.headers.origin !== origin)) {
       response.writeHead(403).end();

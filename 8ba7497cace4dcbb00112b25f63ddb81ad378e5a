@@ -1,0 +1,8 @@
+status=failure web=success engine=success ocr=skipped probe=success nsis=success teste=failure
+OCR stage exit=0 method=ocr quality=0.96 chars=49
+OCR installed exit=0 method=ocr quality=0.96 chars=49
+OCR error=CalledProcessError returncode=3221225781 winerror=None exe=True model=True
+FAIL: digitalizado.png: extração ocr_unavailable
+[32mactual[39m [31mexpected[39m
+
+[39m'[39m[39mo[39m[39mc[39m[39mr[39m[32m_[39m[32mu[39m[32mn[39m[32ma[39m[32mv[39m[32ma[39m[32mi[39m[32ml[39m[32ma[39m[32mb[39m[32ml[39m[32me[39m[39m'[39m

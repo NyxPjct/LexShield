@@ -1,15 +1,15 @@
-name: Windows Beta 2
+name: Windows Beta 3
 
 on:
   push:
     branches:
-      - release/v0.1.0-beta.2
+      - release/v0.1.0-beta.3
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-v0.1.0-beta.2
+  group: windows-v0.1.0-beta.3
   cancel-in-progress: true
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
         with:
           path: apps/desktop/stage/ocr
           key: lexshield-windows-ocr-${{ hashFiles('apps/desktop/scripts/stage-ocr.ps1') }}
-      - name: Empacotar OCR em português
+      - name: Empacotar OCR multilíngue
         id: ocr
         if: steps.ocr_cache.outputs.cache-hit != 'true'
         shell: pwsh
@@ -88,13 +88,16 @@ jobs:
           UV_PYTHON: '3.12'
         run: |
           $ErrorActionPreference = 'Stop'
-          $installer = Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-beta.2-x64.exe'
+          $installer = Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-beta.3-x64.exe'
           $destination = Join-Path $env:RUNNER_TEMP 'lexshield-installed'
           $install = Start-Process $installer -ArgumentList "/S /D=$destination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Instalador retornou $($install.ExitCode)" }
           apps/desktop/scripts/verify-ocr.ps1 -TemporaryDirectory $env:RUNNER_TEMP -Root "$destination/resources/lexshield" -RunName installed
           $env:LEXSHIELD_SMOKE_PDF = Resolve-Path 'apps/web/tests/fixtures/contrato-ficticio.pdf'
           $env:LEXSHIELD_SMOKE_IMAGE = Join-Path $env:RUNNER_TEMP 'lexshield-ficticio.png'
+          $env:LEXSHIELD_SMOKE_ENGLISH_IMAGE = Join-Path $env:RUNNER_TEMP 'lexshield-english.png'
+          uv run --directory backend --locked --no-dev python ../apps/desktop/scripts/smoke-image.py $env:LEXSHIELD_SMOKE_ENGLISH_IMAGE en
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar imagem fictícia em inglês' }
           $env:LEXSHIELD_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'lexshield-smoke.txt'
           $application = Start-Process "$destination/LexShield AI.exe" -ArgumentList '--smoke-test','--disable-gpu' -PassThru
           if (!$application.WaitForExit(150000)) { $application.Kill(); throw 'O teste do aplicativo excedeu o prazo' }
@@ -111,23 +114,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=v0.1.0-beta.2
-          installer=LexShield-AI-Setup-0.1.0-beta.2-x64.exe
+          tag=v0.1.0-beta.3
+          installer=LexShield-AI-Setup-0.1.0-beta.3-x64.exe
           cat > /tmp/release.md <<'NOTES'
-          Beta instalável do LexShield AI para Windows 10/11 x64.
+          Installable LexShield AI beta for Windows 10 and 11 (x64).
 
-          Baixe o instalador `LexShield-AI-Setup-0.1.0-beta.2-x64.exe`, instale e abra LexShield AI. Crie uma conta local e importe o contrato fictício para testar.
+          Download `LexShield-AI-Setup-0.1.0-beta.3-x64.exe`. Open LexShield AI and import the sample contract to test the workflow. Choose the document language separately from its jurisdiction.
 
-          O aplicativo inclui o motor de análise, OCR em português, prévias por página, evidências, histórico, cancelamento e exclusão. A triagem funciona offline. A integração OpenAI é opcional e depende de configuração própria.
+          OCR and offline rule-based screening cover Portuguese, English, Spanish, French, German and Italian. Findings quote the original wording. For contracts governed outside Brazil, screening is based on the document itself.
 
-          Este pré-lançamento usa um instalador sem certificado de assinatura de código. Compare o SHA-256 com o arquivo da release antes de executar.
+          This prerelease installer is unsigned. Compare its SHA-256 with `SHA256SUMS.txt` before running it.
           NOTES
           if gh release view "$tag" --json url >/dev/null; then
             test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
             gh release upload "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf --clobber
           else
             gh release create "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf \
-              --target "$GITHUB_SHA" --prerelease --title 'LexShield AI 0.1.0 Beta 2 — Windows' --notes-file /tmp/release.md
+              --target "$GITHUB_SHA" --prerelease --title 'LexShield AI 0.1.0 Beta 3 — Windows' --notes-file /tmp/release.md
           fi
           release_url="$(gh release view "$tag" --json isPrerelease,url,assets --jq "select(.isPrerelease and any(.assets[]; .name == \"$installer\" and .size > 0)) | .url")"
           test -n "$release_url"

@@ -12,6 +12,7 @@ from sqlalchemy.orm import defer
 from .auth import COOKIE, CurrentUser, Database, digest, password_hash, start_session, verify_password
 from .config import AI_ENABLED, COOKIE_SECURE, MAX_PAGES, MAX_UPLOAD, TEMP_HOURS
 from .db import Document, LimitEvent, Page, Session, User, now
+from .languages import DocumentLanguage
 from .schemas import (
     Category,
     Credentials,
@@ -178,6 +179,7 @@ def save(db: Database, user: User, options: Options, content: bytes, mime: str) 
         use_ai=options.use_ai,
         category=options.category,
         jurisdiction=options.jurisdiction,
+        language=options.language,
         expires_at=None if options.retain else now() + TEMP_HOURS * 3600,
     )
     db.add(doc)
@@ -194,10 +196,16 @@ def upload(
     retain: Annotated[bool, Form()] = False,
     category: Annotated[Category, Form()] = "general",
     jurisdiction: Annotated[Jurisdiction, Form()] = "unknown",
+    language: Annotated[DocumentLanguage, Form()] = "auto",
     use_ai: Annotated[bool, Form()] = False,
 ) -> DocumentView:
     options = Options(
-        title=title, retain=retain, category=category, jurisdiction=jurisdiction, use_ai=use_ai
+        title=title,
+        retain=retain,
+        category=category,
+        jurisdiction=jurisdiction,
+        language=language,
+        use_ai=use_ai,
     )
     check_submission(db, user, options)
     content = file.file.read(MAX_UPLOAD + 1)

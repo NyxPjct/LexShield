@@ -238,6 +238,12 @@ export interface components {
              */
             jurisdiction: "unknown" | "BR" | "other";
             /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "pt" | "en" | "es" | "fr" | "de" | "it" | "other";
+            /**
              * Use Ai
              * @default false
              */
@@ -286,6 +292,11 @@ export interface components {
              * @enum {string}
              */
             jurisdiction: "unknown" | "BR" | "other";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "auto" | "pt" | "en" | "es" | "fr" | "de" | "it" | "other";
             result: components["schemas"]["Result"] | null;
         };
         /** Evidence */
@@ -442,6 +453,12 @@ export interface components {
              * @enum {string}
              */
             jurisdiction: "unknown" | "BR" | "other";
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "pt" | "en" | "es" | "fr" | "de" | "it" | "other";
             /**
              * Use Ai
              * @default false

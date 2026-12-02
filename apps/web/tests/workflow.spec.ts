@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test("cadastro, análise de texto, evidência e exclusão", async ({page}) => {
-  const text = "Cláusula fictícia: 📄 existe multa por cancelamento antecipado.";
+test("cadastro, triagem internacional, evidência e exclusão", async ({page}) => {
+  const text = "Sample clause: 📄 a termination fee applies to this agreement.";
   await page.goto("/");
   await page.getByRole("button", {name: "Colar texto", exact: false}).click();
   const auth = page.getByRole("dialog");
@@ -14,6 +14,8 @@ test("cadastro, análise de texto, evidência e exclusão", async ({page}) => {
   const form = page.getByRole("dialog", {name: "Analisar texto"});
   await form.getByLabel("Título").fill("Contrato sintético E2E");
   await form.getByLabel("Texto do documento").fill(text);
+  await form.getByLabel("Idioma do documento").selectOption("en");
+  await form.getByLabel("Jurisdição").selectOption("other");
   await form.getByRole("button", {name: "Iniciar análise"}).click();
   await expect(page.getByRole("heading", {name: "Contrato sintético E2E"})).toBeVisible();
   await expect(page.getByRole("heading", {name: "Leitura parcial"})).toBeVisible({timeout: 20_000});

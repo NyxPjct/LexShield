@@ -60,11 +60,14 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
     except (OSError, subprocess.SubprocessError, UnicodeError) as error:
         if diagnostics := os.getenv("LEXSHIELD_OCR_DIAGNOSTICS"):
             executable = Path(os.getenv("LEXSHIELD_TESSERACT", "tesseract"))
-            language = Path(os.getenv("TESSDATA_PREFIX", "")) / f"{OCR_LANG}.traineddata"
+            tessdata_path = Path(os.getenv("TESSDATA_PREFIX", ""))
+            has_models = all(
+                (tessdata_path / f"{lang}.traineddata").is_file() for lang in OCR_LANG.split("+")
+            )
             Path(diagnostics).write_text(
                 f"OCR error={type(error).__name__} returncode={getattr(error, 'returncode', None)} "
                 f"winerror={getattr(error, 'winerror', None)} exe={executable.is_file()} "
-                f"model={language.is_file()}\n",
+                f"models={has_models}\n",
                 encoding="utf-8",
             )
         return "", "ocr_unavailable", None

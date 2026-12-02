@@ -7,7 +7,8 @@ RUN --mount=type=secret,id=proxy_ca,mode=0444 \
     if [ -s /run/secrets/proxy_ca ]; then \
       printf 'Acquire::https::CaInfo "/run/secrets/proxy_ca";\n' > /etc/apt/apt.conf.d/99-build-ca; \
     fi \
-    && sed -i "s@http://deb.debian.org@https://deb.debian.org@g" /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por \
+    && sed -i "s@http://deb.debian.org@https://deb.debian.org@g" /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa \
+      tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-ita \
     && rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99-build-ca && useradd --system --uid 10001 app
 COPY --chmod=644 pyproject.toml uv.lock ./
 RUN --mount=type=secret,id=proxy_ca,mode=0444 \

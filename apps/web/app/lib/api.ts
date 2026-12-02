@@ -1,4 +1,6 @@
 import type { components } from "./contracts";
+import { translate, type Locale, type CopyKey } from "./copy";
+import { readLocale } from "./preferences";
 
 export type Document = components["schemas"]["DocumentView"];
 export type Profile = components["schemas"]["Profile"];
@@ -15,7 +17,8 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
-  const headers: Record<string, string> = {};
+  const locale = readLocale();
+  const headers: Record<string, string> = {"X-LexShield-Locale": locale};
   if (method !== "GET") headers["X-LexShield-Request"] = "1";
   if ((body || method === "POST") && !(body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
@@ -26,31 +29,29 @@ export async function api<T>(path: string, method = "GET", body?: object): Promi
   });
   if (!response.ok) {
     const content = await response.json().catch(() => null);
-    throw new ApiError(response.status, typeof content?.detail === "string" ? content.detail : "Não foi possível concluir a solicitação.");
+    throw new ApiError(response.status, typeof content?.detail === "string" ? content.detail : translate(locale, "requestFailed"));
   }
   return response.status === 204 ? undefined as T : response.json();
 }
 
 export function message(error: unknown) {
-  return error instanceof ApiError ? error.message : "Não foi possível conectar ao LexShield AI. Tente novamente.";
+  return error instanceof ApiError ? error.message : translate(readLocale(), "connectionFailed");
 }
-
-export const stages = {
-  queued: "Na fila", extracting: "Extraindo texto", analyzing: "Verificando evidências",
-  complete: "Concluída", failed: "Falha na extração", cancelled: "Cancelada",
-};
 
 export const pending = (doc: Document) => ["queued", "extracting", "analyzing"].includes(doc.stage);
 
-export const dateLabel = (seconds: number) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(seconds * 1000);
+export const dateLabel = (seconds: number, locale: Locale) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(seconds * 1000);
 
-export function errorLabel(code: string | null | undefined) {
-  switch (code) {
-    case "password": return "Este PDF está protegido por senha. Envie uma cópia desbloqueada.";
-    case "pages_limit": return "O documento excede o limite de páginas.";
-    case "empty": return "O documento não contém páginas.";
-    case "extraction_timeout": return "O tempo de extração foi excedido. Tente um arquivo menor.";
-    case "invalid": return "O arquivo está corrompido ou não pôde ser lido.";
-    default: return "Houve um erro no processamento. Tente enviar o documento novamente.";
-  }
+const extractionErrors: Record<string, CopyKey> = {
+  password: "passwordError",
+  pages_limit: "pagesLimitError",
+  empty: "emptyError",
+  extraction_timeout: "timeoutError",
+  invalid: "invalidFileError",
+};
+
+export function errorLabel(code: string | null | undefined, locale: Locale) {
+  const key = code && Object.hasOwn(extractionErrors, code) ? extractionErrors[code] : "processingError";
+  return translate(locale, key);
 }

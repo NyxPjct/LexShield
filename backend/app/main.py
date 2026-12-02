@@ -3,16 +3,19 @@ from secrets import compare_digest
 from typing import Annotated
 
 from fastapi import Cookie, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import COOKIE, CurrentUser, Database, digest, password_hash, start_session, verify_password
 from .config import AI_ENABLED, COOKIE_SECURE, MAX_PAGES, MAX_UPLOAD, TEMP_HOURS
 from .db import Document, LimitEvent, Page, Session, User, now
 from .languages import DocumentLanguage
+from .presentation import error_text, localized_document, request_locale
 from .schemas import (
     Category,
     Credentials,
@@ -38,9 +41,22 @@ API = "/api/v1"
 DESKTOP_TOKEN = os.getenv("LEXSHIELD_DESKTOP_TOKEN", "")
 
 
+def api_error(request: Request, detail: str, status_code: int) -> JSONResponse:
+    return JSONResponse({"detail": error_text(request_locale(request), detail)}, status_code=status_code)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def localized_http_error(request: Request, error: StarletteHTTPException) -> Response:
+    if isinstance(error.detail, str):
+        error = StarletteHTTPException(
+            error.status_code, error_text(request_locale(request), error.detail), error.headers
+        )
+    return await http_exception_handler(request, error)
+
+
 @app.exception_handler(RequestValidationError)
-async def validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
-    return JSONResponse({"detail": "Confira os campos, formatos e limites informados."}, status_code=422)
+async def validation_error(request: Request, _error: RequestValidationError) -> JSONResponse:
+    return api_error(request, "Confira os campos, formatos e limites informados.", 422)
 
 
 @app.middleware("http")
@@ -48,21 +64,21 @@ async def protect_requests(request: Request, call_next):
     if DESKTOP_TOKEN:
         token = request.headers.get("x-lexshield-desktop", "").encode()
         if not compare_digest(token, DESKTOP_TOKEN.encode()):
-            return JSONResponse({"detail": "Acesso restrito ao aplicativo local."}, status_code=403)
+            return api_error(request, "Acesso restrito ao aplicativo local.", 403)
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         if request.headers.get("x-lexshield-request") != "1":
-            return JSONResponse({"detail": "Origem da solicitação inválida."}, status_code=403)
+            return api_error(request, "Origem da solicitação inválida.", 403)
         if request.headers.get("transfer-encoding"):
-            return JSONResponse({"detail": "Envie um corpo com tamanho conhecido."}, status_code=411)
+            return api_error(request, "Envie um corpo com tamanho conhecido.", 411)
         length = request.headers.get("content-length")
         upload = request.url.path == f"{API}/documents"
         limit = MAX_UPLOAD + 64 * 1024 if upload else 650_000
         if length is None and request.method == "DELETE":
             length = "0"
         if length is None or not length.isascii() or not length.isdecimal() or len(length) > 12:
-            return JSONResponse({"detail": "Tamanho da solicitação obrigatório."}, status_code=411)
+            return api_error(request, "Tamanho da solicitação obrigatório.", 411)
         if int(length) > limit:
-            return JSONResponse({"detail": "O envio excede o tamanho permitido."}, status_code=413)
+            return api_error(request, "O envio excede o tamanho permitido.", 413)
 
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -227,6 +243,7 @@ def submit_text(body: TextDocument, db: Database, user: CurrentUser) -> Document
 
 @app.get(f"{API}/documents")
 def list_documents(
+    request: Request,
     db: Database,
     user: CurrentUser,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -241,13 +258,19 @@ def list_documents(
         )
     )
     return DocumentList(
-        items=[DocumentView.model_validate(doc) for doc in docs[:15]], has_more=len(docs) > 15
+        items=[
+            localized_document(DocumentView.model_validate(doc), request_locale(request))
+            for doc in docs[:15]
+        ],
+        has_more=len(docs) > 15,
     )
 
 
 @app.get(f"{API}/documents/{{doc_id}}")
-def get_document(doc_id: str, db: Database, user: CurrentUser) -> DocumentView:
-    return DocumentView.model_validate(owned_document(db, user.id, doc_id))
+def get_document(doc_id: str, request: Request, db: Database, user: CurrentUser) -> DocumentView:
+    return localized_document(
+        DocumentView.model_validate(owned_document(db, user.id, doc_id)), request_locale(request)
+    )
 
 
 @app.get(f"{API}/documents/{{doc_id}}/pages/{{number}}")

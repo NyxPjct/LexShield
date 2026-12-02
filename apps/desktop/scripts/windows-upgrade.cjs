@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { setTimeout: delay } = require("node:timers/promises");
 const { chromium } = require("../../web/node_modules/playwright");
 const { expect } = require("../../web/node_modules/@playwright/test");
 
@@ -47,7 +48,17 @@ async function verifyRestart(page) {
 async function run() {
   const checks = { seed, verify, restart: verifyRestart };
   assert.ok(Object.hasOwn(checks, mode));
-  const browser = await chromium.connectOverCDP("http://127.0.0.1:9357", { timeout: 20_000 });
+  const endpoint = "http://127.0.0.1:9357";
+  const deadline = Date.now() + 30_000;
+  while (true) {
+    try {
+      const response = await fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(1000) });
+      if (response.ok) break;
+    } catch {}
+    if (Date.now() >= deadline) throw new Error("Desktop debugging endpoint did not start.");
+    await delay(250);
+  }
+  const browser = await chromium.connectOverCDP(endpoint, { timeout: 20_000 });
   try {
     const context = browser.contexts()[0];
     const page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: 30_000 });

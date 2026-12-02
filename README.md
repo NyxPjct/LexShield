@@ -88,3 +88,5 @@ Para atualizar os tipos após mudar a API, exporte `app.openapi()` em JSON e exe
 - [Modelo de ameaças e retenção](docs/PRIVACY_AND_SECURITY.md)
 - [Fornecedores e implantação](docs/PROVIDERS.md)
 - [Relatório de implementação e validação](docs/VALIDATION.md)
+
+- [Beta para Windows](docs/WINDOWS.md)

@@ -3,7 +3,7 @@
 import csv
 import io
 import json
-import resource
+import os
 import subprocess
 import sys
 import warnings
@@ -30,11 +30,12 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
     image.save(file, format="PNG")
     try:
         output = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", OCR_LANG, "tsv"],
+            [os.getenv("LEXSHIELD_TESSERACT", "tesseract"), "stdin", "stdout", "-l", OCR_LANG, "tsv"],
             input=file.getvalue(),
             capture_output=True,
             check=True,
             timeout=16,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         ).stdout.decode("utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
         return "", "ocr_unavailable", None
@@ -121,12 +122,15 @@ def extract_pdf(source: Path, output: Path) -> list[dict]:
 def main() -> None:
     source, output = map(Path, sys.argv[1:3])
     mime = sys.argv[3]
-    resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
-    resource.setrlimit(resource.RLIMIT_CPU, (45, 46))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (32 * 1024**2, 32 * 1024**2))
+    if os.name != "nt":
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
+        resource.setrlimit(resource.RLIMIT_CPU, (45, 46))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (32 * 1024**2, 32 * 1024**2))
     try:
         if mime == "text/plain":
-            pages = [record(output, 1, source.read_text(), "text", None, None)]
+            pages = [record(output, 1, source.read_text(encoding="utf-8"), "text", None, None)]
         elif mime == "application/pdf":
             pages = extract_pdf(source, output)
         else:

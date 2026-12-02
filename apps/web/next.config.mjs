@@ -3,6 +3,7 @@ const api = process.env.API_BASE_URL || "http://127.0.0.1:8010";
 /** @type {import("next").NextConfig} */
 const config = {
   poweredByHeader: false,
+  output: process.env.LEXSHIELD_DESKTOP_BUILD === "1" ? "standalone" : undefined,
   devIndicators: false,
   distDir: process.env.NEXT_DIST_DIR || ".next",
   experimental: { cpus: 2, proxyClientMaxBodySize: "32mb" },

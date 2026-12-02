@@ -76,17 +76,24 @@ def extract(job: Document) -> tuple[list[dict], list[Page]]:
             "OMP_THREAD_LIMIT": "1",
             "TMPDIR": folder,
         }
-        if tessdata := os.getenv("TESSDATA_PREFIX"):
-            safe_env["TESSDATA_PREFIX"] = tessdata
+        for name in ("TESSDATA_PREFIX", "LEXSHIELD_TESSERACT", "SYSTEMROOT", "WINDIR"):
+            if value := os.getenv(name):
+                safe_env[name] = value
+        command = (
+            [sys.executable, "extract"]
+            if getattr(sys, "frozen", False)
+            else [sys.executable, "-m", "app.extract"]
+        )
         try:
             subprocess.run(
-                [sys.executable, "-m", "app.extract", str(source), folder, job.media_type],
+                [*command, str(source), folder, job.media_type],
                 env=safe_env,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=75,
                 check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except subprocess.TimeoutExpired:
             raise ProcessingError("extraction_timeout") from None

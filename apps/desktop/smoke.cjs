@@ -29,10 +29,10 @@ async function run(origin) {
       doc = await api(`/documents/${doc.id}`);
     }
     assert.equal(doc.stage, "complete", doc.error);
-    const evidence = doc.result.findings.find(f => f.evidence.page === item.page && /multa/i.test(f.evidence.quote));
-    assert.ok(evidence, `Trecho ausente de ${item.name}`);
     const page = await api(`/documents/${doc.id}/pages/${item.page}`);
-    assert.equal(page.method, item.method);
+    assert.equal(page.method, item.method, `${item.name}: extração ${page.method}`);
+    const evidence = doc.result.findings.find(f => f.evidence.page === item.page && /multa/i.test(f.evidence.quote));
+    assert.ok(evidence, `Trecho ausente de ${item.name} (qualidade ${page.quality}, ${page.text.length} caracteres)`);
     assert.equal(Array.from(page.text).slice(evidence.evidence.start, evidence.evidence.end).join(""),
       evidence.evidence.quote);
     await api(`/documents/${doc.id}`, "DELETE");

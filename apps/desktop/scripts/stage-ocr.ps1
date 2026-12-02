@@ -7,6 +7,17 @@ New-Item -Force -ItemType Directory "$target/tessdata" | Out-Null
 Copy-Item "$Prefix/Library/bin/tesseract.exe" $target
 Copy-Item "$Prefix/Library/bin/*.dll" $target
 Get-ChildItem -Path $Prefix -Filter '*.dll' | Copy-Item -Destination $target
+New-Item -Force -ItemType Directory "$target/licenses" | Out-Null
+Get-ChildItem "$Prefix/conda-meta" -Filter '*.json' | ForEach-Object {
+    $package = Get-Content $_.FullName -Raw | ConvertFrom-Json
+    if ($package.link.source) {
+        $licenses = Join-Path $package.link.source 'info/licenses'
+        if (Test-Path $licenses) {
+            $directory = Join-Path $target "licenses/$($package.name)"
+            Copy-Item $licenses $directory -Recurse -Force
+        }
+    }
+}
 $data = Join-Path $target 'tessdata/por.traineddata'
 Invoke-WebRequest 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/por.traineddata' -OutFile $data
 if ((Get-FileHash $data -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb') {

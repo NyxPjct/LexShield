@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -26,26 +27,35 @@ class ExtractionError(Exception):
 def ocr(image: Image.Image) -> tuple[str, str, float | None]:
     image = image.convert("RGB")
     image.thumbnail((2400, 2400))
-    file = io.BytesIO()
-    image.save(file, format="PNG")
     try:
-        output = subprocess.run(
-            [
+        with tempfile.TemporaryDirectory(prefix="ocr-") as directory:
+            raster = Path(directory) / "page.png"
+            result = Path(directory) / "result"
+            image.save(raster)
+            command = [
                 os.getenv("LEXSHIELD_TESSERACT", "tesseract"),
-                "stdin",
-                "stdout",
+                str(raster),
+                str(result),
                 "-l",
                 OCR_LANG,
                 "-c",
                 "tessedit_create_tsv=1",
-            ],
-            input=file.getvalue(),
-            capture_output=True,
-            check=True,
-            timeout=16,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        ).stdout.decode("utf-8", errors="replace")
-    except (OSError, subprocess.SubprocessError):
+            ]
+            # A frozen engine changes the DLL search path for Windows children.
+            # Restore the normal loader search for the separate Tesseract bundle.
+            if os.name == "nt" and getattr(sys, "frozen", False):
+                import ctypes
+
+                if not ctypes.windll.kernel32.SetDllDirectoryW(None):
+                    return "", "ocr_unavailable", None
+                try:
+                    run_tesseract(command)
+                finally:
+                    ctypes.windll.kernel32.SetDllDirectoryW(sys._MEIPASS)
+            else:
+                run_tesseract(command)
+            output = result.with_suffix(".tsv").read_text(encoding="utf-8")
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return "", "ocr_unavailable", None
     words = [
         row
@@ -64,6 +74,17 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
         "\n".join(" ".join(line) for line in lines.values()),
         "ocr",
         round(max(0, sum(confidence) / len(confidence)) / 100, 2),
+    )
+
+
+def run_tesseract(command: list[str]) -> None:
+    subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=True,
+        timeout=16,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 

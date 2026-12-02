@@ -44,10 +44,27 @@ jobs:
         env:
           UV_PYTHON: '3.12'
         run: uv run --directory backend --locked --no-dev --with pyinstaller==6.22.3 python ../apps/desktop/scripts/build-engine.py
+      - uses: actions/cache/restore@v4
+        id: ocr_cache
+        with:
+          path: apps/desktop/stage/ocr
+          key: lexshield-windows-ocr-${{ hashFiles('apps/desktop/scripts/stage-ocr.ps1') }}
       - name: Empacotar OCR em português
         id: ocr
+        if: steps.ocr_cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: apps/desktop/scripts/stage-ocr.ps1 -Prefix "${{ runner.temp }}/lexshield-ocr"
+      - uses: actions/cache/save@v4
+        if: steps.ocr_cache.outputs.cache-hit != 'true'
+        with:
+          path: apps/desktop/stage/ocr
+          key: ${{ steps.ocr_cache.outputs.cache-primary-key }}
+      - name: Verificar OCR do motor empacotado
+        id: probe
+        shell: pwsh
+        env:
+          UV_PYTHON: '3.12'
+        run: apps/desktop/scripts/verify-ocr.ps1 -TemporaryDirectory "${{ runner.temp }}"
       - name: Gerar instalador Windows x64
         id: nsis
         env:
@@ -71,8 +88,6 @@ jobs:
           $env:LEXSHIELD_SMOKE_PDF = Resolve-Path 'apps/web/tests/fixtures/contrato-ficticio.pdf'
           $env:LEXSHIELD_SMOKE_IMAGE = Join-Path $env:RUNNER_TEMP 'lexshield-ficticio.png'
           $env:LEXSHIELD_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'lexshield-smoke.txt'
-          uv run --directory backend --locked --no-dev python ../apps/desktop/scripts/smoke-image.py $env:LEXSHIELD_SMOKE_IMAGE
-          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar imagem fictícia' }
           $application = Start-Process "$destination/LexShield AI.exe" -ArgumentList '--smoke-test','--disable-gpu' -PassThru
           if (!$application.WaitForExit(150000)) { $application.Kill(); throw 'O teste do aplicativo excedeu o prazo' }
           if (Test-Path $env:LEXSHIELD_SMOKE_RESULT) { Get-Content $env:LEXSHIELD_SMOKE_RESULT }
@@ -92,11 +107,14 @@ jobs:
       - name: Registrar resultado do build Windows
         if: always()
         env:
-          SUMMARY: "status=${{ job.status }} web=${{ steps.web.outcome }} engine=${{ steps.engine.outcome }} ocr=${{ steps.ocr.outcome }} nsis=${{ steps.nsis.outcome }} teste=${{ steps.verify.outcome }}"
+          SUMMARY: "status=${{ job.status }} web=${{ steps.web.outcome }} engine=${{ steps.engine.outcome }} ocr=${{ steps.ocr.outcome }} probe=${{ steps.probe.outcome }} nsis=${{ steps.nsis.outcome }} teste=${{ steps.verify.outcome }}"
         run: |
           ref=refs/notes/lexshield-windows-builds
           if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
           printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/lexshield-build-note.txt"
+          if test -f "$RUNNER_TEMP/lexshield-ocr-note.txt"; then
+            cat "$RUNNER_TEMP/lexshield-ocr-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
           if test -f "$RUNNER_TEMP/lexshield-smoke.txt"; then
             cat "$RUNNER_TEMP/lexshield-smoke.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
           fi

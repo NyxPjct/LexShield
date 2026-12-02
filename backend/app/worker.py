@@ -75,6 +75,8 @@ def extract(job: Document) -> tuple[list[dict], list[Page]]:
             "OCR_LANG": OCR_LANG,
             "OMP_THREAD_LIMIT": "1",
             "TMPDIR": folder,
+            "TMP": folder,
+            "TEMP": folder,
         }
         for name in ("TESSDATA_PREFIX", "LEXSHIELD_TESSERACT", "SYSTEMROOT", "WINDIR"):
             if value := os.getenv(name):

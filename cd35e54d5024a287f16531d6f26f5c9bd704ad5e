@@ -1,0 +1,2 @@
+status=failure web=success engine=success ocr=skipped probe=skipped nsis=skipped teste=skipped
+OCR dependency scan: copied=[] unresolved=['libcurl.dll']

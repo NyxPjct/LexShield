@@ -1,11 +1,12 @@
 param([string]$Prefix)
 $ErrorActionPreference = 'Stop'
-conda create --yes --prefix $Prefix --override-channels -c conda-forge "tesseract=5.5.0"
+conda create --yes --prefix $Prefix --override-channels -c conda-forge "tesseract=5.5.0" "libcurl>=8,<9"
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar o Tesseract' }
 $target = Join-Path $PSScriptRoot '../stage/ocr'
 New-Item -Force -ItemType Directory "$target/tessdata" | Out-Null
 Copy-Item "$Prefix/Library/bin/tesseract.exe" $target
 Copy-Item "$Prefix/Library/bin/*.dll" $target
+if (!(Test-Path "$target/libcurl.dll")) { throw 'libcurl.dll não foi encontrada no pacote libcurl' }
 Get-ChildItem -Path $Prefix -Filter '*.dll' | Copy-Item -Destination $target
 New-Item -Force -ItemType Directory "$target/licenses" | Out-Null
 Get-ChildItem "$Prefix/conda-meta" -Filter '*.json' | ForEach-Object {

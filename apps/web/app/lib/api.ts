@@ -5,7 +5,7 @@ export type Profile = components["schemas"]["Profile"];
 export type Page = components["schemas"]["PageView"];
 export type Finding = components["schemas"]["Finding"];
 export type DocumentList = components["schemas"]["DocumentList"];
-export type Options = Pick<components["schemas"]["TextDocument"], "title" | "retain" | "category" | "jurisdiction" | "use_ai">;
+export type Options = Pick<components["schemas"]["TextDocument"], "title" | "retain" | "category" | "jurisdiction" | "language" | "use_ai">;
 export type Capabilities = {ai_enabled: boolean; max_upload_mb: number; max_pages: number; temp_hours: number};
 
 export class ApiError extends Error {

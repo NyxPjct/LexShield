@@ -81,6 +81,7 @@ export function SubmitForm({draft, capabilities, onClose, onSuccess}: {
       title: String(values.get("title")).trim(), retain: values.has("retain"), use_ai: values.has("use_ai"),
       category: values.get("category") as Options["category"],
       jurisdiction: values.get("jurisdiction") as Options["jurisdiction"],
+      language: values.get("language") as Options["language"],
     };
     try {
       if (draft.kind === "text") {
@@ -122,8 +123,20 @@ export function SubmitForm({draft, capabilities, onClose, onSuccess}: {
           <option value="rental">Locação</option><option value="service">Serviço ou assinatura</option>
           <option value="credit">Crédito ou financiamento</option><option value="privacy">Privacidade</option></select></label>
         <label>Jurisdição<select name="jurisdiction"><option value="unknown">Não confirmada</option>
-          <option value="BR">Brasil</option><option value="other">Outra</option></select></label>
+          <option value="BR">Brasil</option><option value="other">Fora do Brasil</option></select></label>
       </div>
+      <label>Idioma do documento
+        <select name="language">
+          <option value="auto">Multilíngue</option>
+          <option value="pt">Português</option>
+          <option value="en">Inglês</option>
+          <option value="es">Espanhol</option>
+          <option value="fr">Francês</option>
+          <option value="de">Alemão</option>
+          <option value="it">Italiano</option>
+          <option value="other">Outro</option>
+        </select>
+      </label>
       <label className="check"><input type="checkbox" name="retain"/><span>Manter no histórico
         <small>Sem histórico, o documento expira em {capabilities?.temp_hours ?? 24} horas.</small></span></label>
       {capabilities?.ai_enabled ? <label className="check"><input type="checkbox" name="use_ai"/>

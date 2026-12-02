@@ -68,7 +68,6 @@ async function startServices() {
     AI_ENABLED: String(!smoke && Boolean(fromEnvironment("OPENAI_API_KEY"))),
     OPENAI_API_KEY: smoke ? "" : fromEnvironment("OPENAI_API_KEY"),
     REVIEWED_SOURCE_CATALOG: smoke ? "" : fromEnvironment("REVIEWED_SOURCE_CATALOG"),
-    OCR_LANG: "por",
     PYTHONUTF8: "1",
     LEXSHIELD_OCR_DIAGNOSTICS: smoke ? fromEnvironment("LEXSHIELD_OCR_DIAGNOSTICS") : "",
   };

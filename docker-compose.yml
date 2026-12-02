@@ -7,7 +7,7 @@ x-backend: &backend
     MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
     MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-50}
     TEMP_DOCUMENT_TTL_HOURS: ${TEMP_DOCUMENT_TTL_HOURS:-24}
-    OCR_LANG: ${OCR_LANG:-por}
+    OCR_LANG: ${OCR_LANG:-por+eng+spa+fra+deu+ita}
   security_opt: ["no-new-privileges:true"]
   cap_drop: ["ALL"]
 
@@ -56,7 +56,7 @@ services:
       DB_HOST: db
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       MAX_DOCUMENT_PAGES: ${MAX_DOCUMENT_PAGES:-50}
-      OCR_LANG: ${OCR_LANG:-por}
+      OCR_LANG: ${OCR_LANG:-por+eng+spa+fra+deu+ita}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       REVIEWED_SOURCE_CATALOG: ${REVIEWED_SOURCE_CATALOG:-}

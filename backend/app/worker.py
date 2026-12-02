@@ -12,6 +12,7 @@ from sqlalchemy import delete, or_, select, update
 from .analysis import analyze
 from .config import MAX_PAGES, OCR_LANG
 from .db import DB, Document, LimitEvent, Page, Session, now, uid
+from .languages import OCR_MODELS
 
 LEASE_SECONDS = 180
 MAX_ATTEMPTS = 2
@@ -84,7 +85,7 @@ def extract(job: Document) -> tuple[list[dict], list[Page]]:
         safe_env = {
             "PATH": extraction_path(),
             "MAX_DOCUMENT_PAGES": str(MAX_PAGES),
-            "OCR_LANG": OCR_LANG,
+            "OCR_LANG": OCR_MODELS.get(job.language, OCR_LANG),
             "OMP_THREAD_LIMIT": "1",
             "TMPDIR": folder,
             "TMP": folder,
@@ -161,7 +162,7 @@ def tick() -> bool:
             )
             if changed.scalar_one_or_none() is None:
                 return True
-        result = analyze(pages, job.use_ai, job.jurisdiction, job.category)
+        result = analyze(pages, job.use_ai, job.jurisdiction, job.category, job.language)
         with DB.begin() as db:
             changed = db.execute(
                 update(Document)

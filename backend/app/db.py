@@ -45,6 +45,7 @@ class Document(Base):
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     expires_at: Mapped[int | None] = mapped_column(BigInteger, index=True)
     jurisdiction: Mapped[str] = mapped_column(String(10), default="unknown")
+    language: Mapped[str] = mapped_column(String(10), server_default="auto")
     category: Mapped[str] = mapped_column(String(30), default="general")
     use_ai: Mapped[bool]
     stage: Mapped[str] = mapped_column(String(24), default="queued", index=True)

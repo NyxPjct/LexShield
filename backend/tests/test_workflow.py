@@ -41,12 +41,15 @@ def account(name):
     return client
 
 
-def pdf_bytes(password=None):
-    pdf = PdfWriter()
-    for text in (
+def pdf_bytes(
+    password=None,
+    clauses=(
         "Contrato ficticio de locacao para testes.",
         "Existe multa por cancelamento antecipado.",
-    ):
+    ),
+):
+    pdf = PdfWriter()
+    for text in clauses:
         page = pdf.add_blank_page(width=400, height=500)
         font = DictionaryObject(
             {
@@ -96,6 +99,7 @@ def test_pdf_evidence_isolation_and_deletion():
     assert doc["stage"] == "complete", doc["error"]
     assert doc["result"]["pages_analyzed"] == 2
     assert doc["result"]["ai_status"] == "not_requested"
+    assert doc["language"] == "auto"
     cite = doc["result"]["findings"][0]["evidence"]
     assert cite["page"] == 2
     path = f"{PREFIX}/documents/{doc['id']}"
@@ -172,23 +176,54 @@ def test_cancel_and_encrypted_pdf():
     assert run_job(client, protected)["error"] == "password"
 
 
-@pytest.mark.parametrize(("format_name", "mime"), [("PNG", "image/png"), ("PDF", "application/pdf")])
-def test_raster_ocr(monkeypatch, format_name, mime):
+def test_international_pdf():
+    client = account("international")
+    clause = "A termination fee of 50 USD applies under this agreement."
+    response = client.post(
+        f"{PREFIX}/documents",
+        data={"title": "Sample contract", "language": "en", "jurisdiction": "other"},
+        files={"file": ("contract.pdf", pdf_bytes(clauses=[clause]), "application/pdf")},
+    )
+    assert response.status_code == 202
+    doc = run_job(client, response.json())
+    assert doc["language"] == "en"
+    assert doc["jurisdiction"] == "other"
+    assert doc["stage"] == "complete"
+    assert any(
+        f["category"] == "penalty" and f["evidence"]["quote"] == clause
+        for f in doc["result"]["findings"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("format_name", "mime", "language", "clause", "keyword"),
+    [
+        ("PNG", "image/png", "pt", "Contrato ficticio: multa.", "multa"),
+        (
+            "PDF",
+            "application/pdf",
+            "en",
+            "A termination fee applies to this contract.",
+            "termination fee",
+        ),
+    ],
+)
+def test_raster_ocr(monkeypatch, format_name, mime, language, clause, keyword):
     if not shutil.which("tesseract"):
         pytest.skip("Tesseract indisponível")
-    monkeypatch.setattr(worker, "OCR_LANG", "eng")
+    monkeypatch.setattr(worker, "OCR_LANG", "missing_test_language")
     image = Image.new("RGB", (1000, 250), "white")
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 42)
     except OSError:
         pytest.skip("Fonte DejaVu indisponível")
-    ImageDraw.Draw(image).text((30, 65), "Contrato ficticio: multa.", fill="black", font=font)
+    ImageDraw.Draw(image).text((30, 65), clause, fill="black", font=font)
     output = io.BytesIO()
     image.save(output, format=format_name)
     client = account(f"elisa-{format_name.lower()}")
     created = client.post(
         f"{PREFIX}/documents",
-        data={"title": "Digitalizado"},
+        data={"title": "Digitalizado", "language": language},
         files={"file": (f"fixture.{format_name.lower()}", output.getvalue(), mime)},
     ).json()
     doc = run_job(client, created)
@@ -196,4 +231,5 @@ def test_raster_ocr(monkeypatch, format_name, mime):
     assert doc["result"]["pages_analyzed"] == 1
     page = client.get(f"{PREFIX}/documents/{doc['id']}/pages/1").json()
     assert page["method"] == "ocr"
-    assert "multa" in page["text"].lower()
+    assert keyword in page["text"].lower()
+    assert any(f["category"] == "penalty" for f in doc["result"]["findings"])

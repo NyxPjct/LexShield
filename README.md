@@ -2,23 +2,35 @@
 
 **Know before you sign.** · Nyx Project R
 
-A primeira entrega do MVP 0.1 reúne cadastro, importação privada de PDF/PNG/JPEG ou texto, processamento assíncrono, OCR para páginas rasterizadas, triagem por regras, resumo com cobertura, revisão de trechos e exclusão. A interface é responsiva, em português brasileiro, com temas escuro e claro.
+LexShield AI provides private PDF, PNG, JPEG and text imports, accounts, asynchronous processing, OCR for scanned pages, rule-based screening, coverage reporting, cited findings and deletion. The responsive Brazilian Portuguese interface offers light and dark themes.
 
-## Rodar com Docker
+## Download the Windows beta
 
-Requisitos: Docker Engine, Compose v2 e acesso aos registries de imagens e pacotes. Copie `.env.example` para `.env` e defina uma senha própria para o PostgreSQL em `POSTGRES_PASSWORD`.
+[Download LexShield AI v0.1.0-beta.3 for Windows x64](https://github.com/NyxPjct/LexShield/releases/download/v0.1.0-beta.3/LexShield-AI-Setup-0.1.0-beta.3-x64.exe). The [GitHub release](https://github.com/NyxPjct/LexShield/releases/tag/v0.1.0-beta.3) also includes a sample PDF and SHA-256 checksums. See the [Windows setup guide](docs/WINDOWS.md) for installation and testing.
+
+## International contracts
+
+LexShield can read searchable PDFs and pasted text in any language the extractor can preserve. Docker images and Windows Beta 3 ship with OCR and local screening for **Portuguese, English, Spanish, French, German and Italian**.
+
+- In **Idioma do documento** (Document language), select the language to guide rule-based screening and OCR. Use **Multilíngue** (Multilingual) for mixed-language documents. This setting searches all six vocabularies and uses the configured OCR models.
+- Select **Outro** (Other) for a language outside the built-in catalog. Install the relevant Tesseract model and set `OCR_LANG` for image or scanned PDF input. With per-document consent, the optional OpenAI adapter can analyze extracted text in additional languages.
+- Explanations are written in Brazilian Portuguese and citations stay in the original language. Select **Fora do Brasil** (Outside Brazil) under **Jurisdição** (Jurisdiction) for contracts governed elsewhere. The reviewed legal source catalog covers Brazil and is consulted only when Brazil is selected. For other jurisdictions, the analysis is based on the contract's wording.
+
+## Run with Docker
+
+Install Docker Engine and Compose v2, and make sure package and image registries are reachable. Copy `.env.example` to `.env` and set your own PostgreSQL password in `POSTGRES_PASSWORD`.
 
 ```sh
 docker compose up --build
 ```
 
-Abra `http://localhost:3000`. A API e o banco ficam na rede do Compose. O Compose espera a migração antes de iniciar a API e o worker. A imagem do worker inclui Tesseract e o modelo de português. A página `/api/v1/docs` documenta a API e `/api/v1/health` verifica conectividade e existência do esquema básico.
+Open `http://localhost:3000`. The API and database run on the Compose network. Compose waits for the migration before starting the API and worker. The worker image includes Tesseract and six OCR models. API documentation is at `/api/v1/docs` and `/api/v1/health` checks connectivity and the core database schema.
 
-Se o build usar proxy corporativo, use a configuração de proxy do Docker e monte o bundle de CAs confiáveis como segredo BuildKit `proxy_ca` em cada serviço que compila. Os Dockerfiles usam o bundle durante o build, sem gravá-lo na imagem.
+For a corporate proxy, configure Docker's proxy and mount your trusted CA bundle in each build as the BuildKit secret `proxy_ca`. The Dockerfiles use that bundle during the build.
 
-## Rodar sem Docker
+## Run without Docker
 
-Requisitos: Python 3.12, uv, Node 22 e npm. Para OCR, instale o Tesseract 5 e o pacote de português (`tesseract-ocr-por` no Debian/Ubuntu). Sem o modelo de OCR, imagens e PDFs digitalizados recebem resultado parcial ou inconclusivo. O PDF com camada textual continua disponível.
+Install Python 3.12, uv, Node 22 and npm. For OCR, install Tesseract 5 and the language data you need. On Debian or Ubuntu, the packages are `tesseract-ocr-por`, `tesseract-ocr-eng`, `tesseract-ocr-spa`, `tesseract-ocr-fra`, `tesseract-ocr-deu` and `tesseract-ocr-ita`. For Multilingual and Other, set `OCR_LANG` to one or more installed Tesseract codes separated by `+`, such as `por+eng` or `jpn`. Results report when OCR is unavailable or unreliable. Searchable PDFs can still be read.
 
 ```sh
 cd backend
@@ -27,13 +39,13 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8010 --no-access-log
 ```
 
-Em outro terminal, na mesma pasta e com a mesma configuração de banco:
+In another terminal, from the same directory and with the same database configuration:
 
 ```sh
 uv run python -m app.worker
 ```
 
-No frontend:
+Start the frontend from the repository root:
 
 ```sh
 cd apps/web
@@ -41,23 +53,23 @@ npm ci
 npm run dev
 ```
 
-O SQLite local é criado em `backend/lexshield.db`. Use `DATABASE_URL=postgresql+psycopg://...` para um PostgreSQL acessível, ou `DB_HOST` e `DB_PASSWORD` para o perfil padrão do Compose. `API_BASE_URL` é avaliada no build da web e aponta para a API privada. As variáveis da raiz são carregadas pelo Compose. Para execução direta, exporte as variáveis no processo que as utiliza.
+The default SQLite database is `backend/lexshield.db`. Use `DATABASE_URL=postgresql+psycopg://...` for PostgreSQL, or `DB_HOST` and `DB_PASSWORD` for the Compose defaults. The web build evaluates `API_BASE_URL` to find the private API. Compose loads the root `.env` file. When running services directly, export the relevant variables for each process.
 
-## Primeiro uso
+## First run
 
-1. Clique em **Entrar** e crie uma conta com uma senha de pelo menos 12 caracteres.
-2. Escolha **Importar arquivo** ou **Colar texto**. Para experimentar, use o [PDF fictício](apps/web/tests/fixtures/contrato-ficticio.pdf).
-3. Informe o tipo e a jurisdição quando conhecidos. Escolha se quer manter o resultado no histórico. O modo temporário tem TTL padrão de 24 horas.
-4. Acompanhe as etapas e selecione um trecho sinalizado para ver a página e o texto destacado.
-5. Use **Excluir** no resultado para remover a análise e os dados associados.
+1. Click **Entrar** (Sign in) and register with a password of at least 12 characters.
+2. Select **Importar arquivo** (Import file) or **Colar texto** (Paste text). Start with the [fictitious PDF](apps/web/tests/fixtures/contrato-ficticio.pdf).
+3. Choose the document language, type and jurisdiction if known. Choose whether to save the analysis in history. Temporary analyses expire after 24 hours by default.
+4. Follow the progress and select a finding to see the page and highlighted excerpt.
+5. Click **Excluir** (Delete) to remove the analysis and associated data.
 
-As regras sinalizam categorias contratuais para conferência. A leitura informa cobertura e sempre mantém a conclusão geral inconclusiva nesta versão. Páginas rasterizadas aparecem como prévias privadas e o destaque é aplicado ao texto extraído. O upload original é descartado após o processamento. Consulte a [política técnica de retenção](docs/PRIVACY_AND_SECURITY.md).
+Rules flag clauses for review and the overall result remains inconclusive in this version. Scanned pages are shown as private previews. Highlights appear in the extracted text. The original upload is discarded after processing. See the [technical retention policy](docs/PRIVACY_AND_SECURITY.md).
 
-## IA e fontes jurídicas
+## AI and legal sources
 
-A triagem local funciona sem credenciais. Para complementar com OpenAI, habilite `AI_ENABLED=true` na API e configure `OPENAI_API_KEY` e `OPENAI_MODEL` no worker. Autorize o envio para cada documento pelo formulário. O worker usa a Responses API em `api.openai.com`, requer acesso HTTPS a esse domínio e registra o modelo retornado. Falhas, ausência de configuração e limites aparecem na interface. Veja [configuração e revisão de fornecedores](docs/PROVIDERS.md).
+Local screening works without credentials. To use OpenAI, set `AI_ENABLED=true` on the API and configure `OPENAI_API_KEY` and `OPENAI_MODEL` on the worker. Authorize each document in the form. The worker uses the Responses API over HTTPS at `api.openai.com` and records the model. The interface reports failures, missing configuration and limits. See [provider setup and source review](docs/PROVIDERS.md).
 
-## Verificações
+## Checks
 
 ```sh
 cd backend
@@ -76,17 +88,16 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Os testes de navegador esperam a web, a API e o worker em execução em um ambiente de teste. `E2E_BASE_URL` troca o endereço e `PLAYWRIGHT_CHROMIUM_EXECUTABLE` usa um Chromium local. Os testes da API criam SQLite isolado por padrão. Para exercitar PostgreSQL, aponte `TEST_DATABASE_URL` para um banco novo e descartável. Todas as fixtures são fictícias.
+Browser tests expect the frontend, API and worker to be running in a test environment. Configure `E2E_BASE_URL` for a different address and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium installation. API tests use an isolated SQLite database by default. To test PostgreSQL, set `TEST_DATABASE_URL` to a fresh disposable database. Test fixtures are fictitious.
 
-Para atualizar os tipos após mudar a API, exporte `app.openapi()` em JSON e execute `npx openapi-typescript /caminho/openapi.json -o app/lib/contracts.ts` dentro de `apps/web`. O CI verifica o contrato gerado.
+After changing the API, export `app.openapi()` as JSON and run `npx openapi-typescript /path/to/openapi.json -o app/lib/contracts.ts` from `apps/web`. CI checks the generated contract.
 
-## Documentação
+## Documentation
 
-- [Plano de implementação](docs/IMPLEMENTATION_PLAN.md)
-- [Arquitetura](docs/ARCHITECTURE.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Modelo de ameaças e retenção](docs/PRIVACY_AND_SECURITY.md)
-- [Fornecedores e implantação](docs/PROVIDERS.md)
-- [Relatório de implementação e validação](docs/VALIDATION.md)
-
-- [Beta para Windows](docs/WINDOWS.md)
+- [Threat model and retention](docs/PRIVACY_AND_SECURITY.md)
+- [Providers and deployment](docs/PROVIDERS.md)
+- [Implementation and validation report](docs/VALIDATION.md)
+- [Windows beta](docs/WINDOWS.md)

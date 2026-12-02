@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from .languages import DocumentLanguage
+
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Category = Literal["general", "rental", "service", "credit", "privacy"]
 Jurisdiction = Literal["unknown", "BR", "other"]
@@ -38,6 +40,7 @@ class Options(BaseModel):
     retain: bool = False
     category: Category = "general"
     jurisdiction: Jurisdiction = "unknown"
+    language: DocumentLanguage = "auto"
     use_ai: bool = False
 
 
@@ -100,6 +103,7 @@ class DocumentView(BaseModel):
     error: str | None
     category: Category
     jurisdiction: Jurisdiction
+    language: DocumentLanguage
     result: Result | None
 
 

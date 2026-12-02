@@ -12,8 +12,14 @@ $env:OCR_LANG = 'por'
 $env:LEXSHIELD_OCR_DIAGNOSTICS = Join-Path $TemporaryDirectory 'lexshield-ocr-error.txt'
 $probe = Join-Path $TemporaryDirectory "lexshield-ocr-probe-$RunName"
 New-Item -Force -ItemType Directory $probe | Out-Null
-& $engine extract $fixture $probe 'image/png'
-$exitCode = $LASTEXITCODE
+$previousPath = $env:Path
+try {
+    $env:Path = "$ocrPath;$env:WINDIR/System32;$env:WINDIR"
+    & $engine extract $fixture $probe 'image/png'
+    $exitCode = $LASTEXITCODE
+} finally {
+    $env:Path = $previousPath
+}
 $summary = "OCR $RunName exit=$exitCode"
 if (Test-Path "$probe/pages.json") {
     $page = @(Get-Content "$probe/pages.json" -Raw | ConvertFrom-Json)[0]

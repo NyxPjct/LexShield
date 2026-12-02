@@ -59,6 +59,13 @@ jobs:
         with:
           path: apps/desktop/stage/ocr
           key: ${{ steps.ocr_cache.outputs.cache-primary-key }}
+      - name: Verificar dependências DLL do OCR
+        shell: pwsh
+        env:
+          UV_PYTHON: '3.12'
+        run: |
+          uv run --directory backend --locked --no-dev --with pefile==2024.8.26 python ../apps/desktop/scripts/win-ocr-runtime.py ../apps/desktop/stage/ocr "$env:RUNNER_TEMP/lexshield-dll-note.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependências do OCR incompletas' }
       - name: Verificar OCR do motor empacotado
         id: probe
         shell: pwsh
@@ -113,6 +120,9 @@ jobs:
           ref=refs/notes/lexshield-windows-builds
           if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
           printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/lexshield-build-note.txt"
+          if test -f "$RUNNER_TEMP/lexshield-dll-note.txt"; then
+            cat "$RUNNER_TEMP/lexshield-dll-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
           if test -f "$RUNNER_TEMP/lexshield-ocr-note.txt"; then
             cat "$RUNNER_TEMP/lexshield-ocr-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
           fi

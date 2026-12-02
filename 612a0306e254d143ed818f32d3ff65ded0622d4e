@@ -1,0 +1,5 @@
+status=failure web=success engine=success ocr=success probe=success nsis=success teste=success
+OCR dependency scan: copied=[] unresolved=[]
+OCR stage exit=0 method=ocr quality=0.96 chars=49
+OCR installed exit=0 method=ocr quality=0.96 chars=49
+PASS

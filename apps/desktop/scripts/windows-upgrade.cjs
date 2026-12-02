@@ -5,7 +5,7 @@ const { expect } = require("../../web/node_modules/@playwright/test");
 
 const mode = process.argv[2];
 const title = "Fictitious upgrade check";
-const clause = "A termination fee applies to this agreement.";
+const clause = "Existe multa por cancelamento antecipado.";
 
 async function seed(page) {
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
@@ -19,7 +19,6 @@ async function seed(page) {
   const form = page.getByRole("dialog", { name: "Analisar texto" });
   await form.getByLabel("Título").fill(title);
   await form.getByLabel("Texto do documento").fill(clause);
-  await form.getByLabel("Idioma do documento").selectOption("en");
   await form.getByRole("checkbox", { name: /Manter no histórico/ }).check();
   await form.getByRole("button", { name: "Iniciar análise" }).click();
   await expect(page.getByRole("button", { name: /Multa ou penalidade/ })).toBeVisible({ timeout: 20_000 });

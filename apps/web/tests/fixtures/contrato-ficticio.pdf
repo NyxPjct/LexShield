@@ -9,7 +9,7 @@ endobj
 <<
 /Type /Pages
 /Count 2
-/Kids [ 4 0 R 5 0 R ]
+/Kids [ 4 0 R 6 0 R ]
 >>
 endobj
 3 0 obj
@@ -32,15 +32,18 @@ endobj
 >>
 /MediaBox [ 0.0 0.0 400 500 ]
 /Parent 2 0 R
-/Contents <<
+/Contents 5 0 R
+>>
+endobj
+5 0 obj
+<<
 /Length 72
 >>
 stream
 BT /F1 14 Tf 30 440 Td (Contrato ficticio de locacao para testes.) Tj ET
 endstream
->>
 endobj
-5 0 obj
+6 0 obj
 <<
 /Type /Page
 /Resources <<
@@ -54,28 +57,33 @@ endobj
 >>
 /MediaBox [ 0.0 0.0 400 500 ]
 /Parent 2 0 R
-/Contents <<
+/Contents 7 0 R
+>>
+endobj
+7 0 obj
+<<
 /Length 72
 >>
 stream
 BT /F1 14 Tf 30 440 Td (Existe multa por cancelamento antecipado.) Tj ET
 endstream
->>
 endobj
 xref
-0 6
+0 8
 0000000000 65535 f 
 0000000015 00000 n 
 0000000054 00000 n 
 0000000119 00000 n 
 0000000168 00000 n 
-0000000450 00000 n 
+0000000349 00000 n 
+0000000471 00000 n 
+0000000652 00000 n 
 trailer
 <<
-/Size 6
+/Size 8
 /Root 3 0 R
 /Info 1 0 R
 >>
 startxref
-732
+774
 %%EOF

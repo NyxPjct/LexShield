@@ -30,7 +30,15 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
     image.save(file, format="PNG")
     try:
         output = subprocess.run(
-            [os.getenv("LEXSHIELD_TESSERACT", "tesseract"), "stdin", "stdout", "-l", OCR_LANG, "tsv"],
+            [
+                os.getenv("LEXSHIELD_TESSERACT", "tesseract"),
+                "stdin",
+                "stdout",
+                "-l",
+                OCR_LANG,
+                "-c",
+                "tessedit_create_tsv=1",
+            ],
             input=file.getvalue(),
             capture_output=True,
             check=True,

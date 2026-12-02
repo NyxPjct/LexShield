@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: windows-v0.1.0-beta.2
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   installer:
@@ -96,7 +96,11 @@ jobs:
         run: |
           ref=refs/notes/lexshield-windows-builds
           if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com notes --ref="$ref" add -f -m "$SUMMARY" "$GITHUB_SHA"
+          printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/lexshield-build-note.txt"
+          if test -f "$RUNNER_TEMP/lexshield-smoke.txt"; then
+            cat "$RUNNER_TEMP/lexshield-smoke.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com notes --ref="$ref" add -f -F "$RUNNER_TEMP/lexshield-build-note.txt" "$GITHUB_SHA"
           git push origin "$ref"
 
   publish:

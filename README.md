@@ -2,19 +2,19 @@
 
 **Know before you sign.** · Nyx Project R
 
-LexShield AI provides private PDF, PNG, JPEG and text imports, accounts, asynchronous processing, OCR for scanned pages, rule-based screening, coverage reporting, cited findings and deletion. The responsive Brazilian Portuguese interface offers light and dark themes.
+LexShield AI provides private PDF, PNG, JPEG and text imports, accounts, asynchronous processing, OCR for scanned pages, rule-based screening, coverage reporting, cited findings and deletion. The responsive interface offers light and dark themes. Brazilian Portuguese is the default, and English is available under **Configurações → Idioma da interface** (Settings → Interface language).
 
-## Download the Windows beta
+## Download for Windows
 
-[Download LexShield AI v0.1.0-beta.3 for Windows x64](https://github.com/NyxPjct/LexShield/releases/download/v0.1.0-beta.3/LexShield-AI-Setup-0.1.0-beta.3-x64.exe). The [GitHub release](https://github.com/NyxPjct/LexShield/releases/tag/v0.1.0-beta.3) also includes a sample PDF and SHA-256 checksums. See the [Windows setup guide](docs/WINDOWS.md) for installation and testing.
+[Download LexShield AI v0.1.0 for Windows x64](https://github.com/NyxPjct/LexShield/releases/download/v0.1.0/LexShield-AI-Setup-0.1.0-x64.exe). The [GitHub release](https://github.com/NyxPjct/LexShield/releases/tag/v0.1.0) also includes a sample PDF and SHA-256 checksums. See the [Windows setup guide](docs/WINDOWS.md) for installation and testing.
 
 ## International contracts
 
-LexShield can read searchable PDFs and pasted text in any language the extractor can preserve. Docker images and Windows Beta 3 ship with OCR and local screening for **Portuguese, English, Spanish, French, German and Italian**.
+LexShield can read searchable PDFs and pasted text in any language the extractor can preserve. Docker images and Windows 0.1.0 ship with OCR and local screening for **Portuguese, English, Spanish, French, German and Italian**.
 
 - In **Idioma do documento** (Document language), select the language to guide rule-based screening and OCR. Use **Multilíngue** (Multilingual) for mixed-language documents. This setting searches all six vocabularies and uses the configured OCR models.
 - Select **Outro** (Other) for a language outside the built-in catalog. Install the relevant Tesseract model and set `OCR_LANG` for image or scanned PDF input. With per-document consent, the optional OpenAI adapter can analyze extracted text in additional languages.
-- Explanations are written in Brazilian Portuguese and citations stay in the original language. Select **Fora do Brasil** (Outside Brazil) under **Jurisdição** (Jurisdiction) for contracts governed elsewhere. The reviewed legal source catalog covers Brazil and is consulted only when Brazil is selected. For other jurisdictions, the analysis is based on the contract's wording.
+- Rule-based explanations follow the interface language and citations stay in the document's original language. AI-generated findings and legal source excerpts are shown as saved. Select **Fora do Brasil** (Outside Brazil) under **Jurisdição** (Jurisdiction) for contracts governed elsewhere. The reviewed legal source catalog covers Brazil and is consulted only when Brazil is selected. For other jurisdictions, the analysis is based on the contract's wording.
 
 ## Run with Docker
 
@@ -100,4 +100,4 @@ After changing the API, export `app.openapi()` as JSON and run `npx openapi-type
 - [Threat model and retention](docs/PRIVACY_AND_SECURITY.md)
 - [Providers and deployment](docs/PROVIDERS.md)
 - [Implementation and validation report](docs/VALIDATION.md)
-- [Windows beta](docs/WINDOWS.md)
+- [Windows setup](docs/WINDOWS.md)

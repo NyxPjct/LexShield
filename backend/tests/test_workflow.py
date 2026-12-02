@@ -189,10 +189,24 @@ def test_international_pdf():
     assert doc["language"] == "en"
     assert doc["jurisdiction"] == "other"
     assert doc["stage"] == "complete"
-    assert any(
-        f["category"] == "penalty" and f["evidence"]["quote"] == clause
-        for f in doc["result"]["findings"]
-    )
+    finding = next(f for f in doc["result"]["findings"] if f["category"] == "penalty")
+    assert finding["title"] == "Multa ou penalidade"
+    assert finding["evidence"]["quote"] == clause
+    localized = client.get(
+        f"{PREFIX}/documents/{doc['id']}", headers={"X-LexShield-Locale": "en"}
+    ).json()
+    translated = next(f for f in localized["result"]["findings"] if f["category"] == "penalty")
+    assert translated["title"] == "Penalty or fee"
+    assert translated["evidence"] == finding["evidence"]
+    assert "The highlighted excerpts cover" in localized["result"]["summary"]
+    assert client.get(f"{PREFIX}/documents/{doc['id']}").json() == doc
+    history = client.get(f"{PREFIX}/documents", headers={"X-LexShield-Locale": "en"}).json()
+    assert history["items"][0] == localized
+
+    anonymous = TestClient(app, headers={"X-LexShield-Locale": "en"})
+    response = anonymous.get(f"{PREFIX}/me")
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Sign in to continue."
 
 
 @pytest.mark.parametrize(

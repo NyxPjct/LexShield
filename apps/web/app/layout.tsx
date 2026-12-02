@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
+import { LocaleProvider } from "./lib/locale";
 
 export const metadata: Metadata = {
   title: "LexShield AI | Know before you sign.",
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({children}: Readonly<{children: React.ReactNode}>) {
-  return <html lang="pt-BR"><body>{children}</body></html>;
+  return <html lang="pt-BR"><body><LocaleProvider>{children}</LocaleProvider></body></html>;
 }

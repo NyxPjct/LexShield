@@ -9,9 +9,10 @@ import {
 } from "lucide-react";
 import { AuthForm, Modal, SubmitForm, type Draft } from "./forms";
 import {
-  api, ApiError, dateLabel, message, pending, stages, type Capabilities, type Document,
+  api, ApiError, dateLabel, message, pending, type Capabilities, type Document,
   type DocumentList, type Profile,
 } from "./lib/api";
+import { useLocale } from "./lib/locale";
 import { ResultView } from "./result";
 
 type View = "home" | "history" | "settings" | "detail";
@@ -22,12 +23,13 @@ function Brand() {
 }
 
 function Hero({onNew}: {onNew: () => void}) {
+  const { locale, t } = useLocale();
   return <section className="hero" aria-labelledby="hero-title">
     <div className="hero-content">
       <div className="hero-kicker"><Sparkles size={14}/> KNOW BEFORE YOU SIGN.</div>
-      <h2 id="hero-title">Entenda antes<br/>de <em>assinar.</em></h2>
-      <p>Transforme cláusulas complexas em explicações claras e saiba quais trechos merecem sua atenção.</p>
-      <button className="button primary" onClick={onNew}><FileSearch size={18}/> Analisar documento <ArrowRight size={16}/></button>
+      <h2 id="hero-title">{t("heroLead")}<br/>{locale === "pt-BR" && "de "}<em>{t("heroAction")}</em></h2>
+      <p>{t("heroDescription")}</p>
+      <button className="button primary" onClick={onNew}><FileSearch size={18}/> {t("analyzeDocument")} <ArrowRight size={16}/></button>
     </div>
     <div className="hero-art" aria-hidden="true">
       <div className="art-grid"/><div className="orbit orbit-outer"/><div className="orbit orbit-inner"/>
@@ -44,17 +46,19 @@ function Hero({onNew}: {onNew: () => void}) {
 }
 
 function DocumentRows({docs, onOpen}: {docs: Document[]; onOpen: (doc: Document) => void}) {
+  const { locale, t } = useLocale();
   return <ul className="document-rows">{docs.map(doc => <li key={doc.id}>
     <button onClick={() => onOpen(doc)} className="document-row">
       <span className="tile-icon"><FileText size={19}/></span>
-      <span className="row-title"><strong>{doc.title}</strong><small>{dateLabel(doc.created_at)}
-        {doc.expires_at && " · Temporário"}</small></span>
-      <span className="badge">{stages[doc.stage]}</span><ChevronRight size={18} className="muted"/>
+      <span className="row-title"><strong>{doc.title}</strong><small>{dateLabel(doc.created_at, locale)}
+        {doc.expires_at && ` · ${t("temporary")}`}</small></span>
+      <span className="badge">{t(doc.stage)}</span><ChevronRight size={18} className="muted"/>
     </button>
   </li>)}</ul>;
 }
 
 export default function Workspace() {
+  const { locale, setLocale, t } = useLocale();
   const [user, setUser] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View>("home");
@@ -175,7 +179,7 @@ export default function Workspace() {
       setDocs(current => current.filter(doc => doc.id !== active.id));
       setDeleteOpen(false);
       go("history");
-      setNotice("Documento excluído.");
+      setNotice(t("deleted"));
     } catch (error) { setErr(message(error)); setDeleteOpen(false); }
     finally { setDeleting(false); }
   }
@@ -194,36 +198,36 @@ export default function Workspace() {
   }
 
   return <div className="shell">
-    <a className="skip-link" href="#workspace-main">Ir para o conteúdo</a>
+    <a className="skip-link" href="#workspace-main">{t("skipToContent")}</a>
     <aside className="sidebar">
-      <button className="brand-button" onClick={() => go("home")} aria-label="LexShield AI, início"><Brand/></button>
-      <nav aria-label="Navegação principal" className="navigation">
+      <button className="brand-button" onClick={() => go("home")} aria-label={t("brandHome")}><Brand/></button>
+      <nav aria-label={t("navigation")} className="navigation">
         <div className="nav-group">
-          <p>ESPAÇO DE TRABALHO</p>
-          <button aria-current={view === "home" ? "page" : undefined} onClick={() => go("home")}><LayoutGrid size={18}/> <span>Visão geral</span></button>
-          <button onClick={() => start({kind:"file"})}><FileSearch size={18}/> <span>Nova análise</span></button>
+          <p>{t("workspaceLabel")}</p>
+          <button aria-current={view === "home" ? "page" : undefined} onClick={() => go("home")}><LayoutGrid size={18}/> <span>{t("overview")}</span></button>
+          <button onClick={() => start({kind:"file"})}><FileSearch size={18}/> <span>{t("newAnalysis")}</span></button>
           <button aria-current={view === "history" || view === "detail" ? "page" : undefined}
-                  onClick={() => go("history")}><Clock3 size={18}/> <span>Histórico</span></button>
+                  onClick={() => go("history")}><Clock3 size={18}/> <span>{t("history")}</span></button>
         </div>
         <div className="nav-group nav-tools">
-          <p>PREFERÊNCIAS</p>
-          <button aria-current={view === "settings" ? "page" : undefined} onClick={() => go("settings")}><Settings2 size={18}/> <span>Configurações</span></button>
-          <button onClick={() => setHelp(true)}><CircleHelp size={18}/> <span>Ajuda</span></button>
+          <p>{t("preferences")}</p>
+          <button aria-current={view === "settings" ? "page" : undefined} onClick={() => go("settings")}><Settings2 size={18}/> <span>{t("settings")}</span></button>
+          <button onClick={() => setHelp(true)}><CircleHelp size={18}/> <span>{t("help")}</span></button>
         </div>
       </nav>
       <div className="sidebar-bottom">
         <div className="privacy-note"><span className="privacy-icon"><LockKeyhole size={15}/></span>
-          <div><strong>Área privada</strong><small>Somente sua conta acessa suas análises.</small></div></div>
-        <div className="sidebar-footer">LexShield AI <span>v0.1</span></div>
+          <div><strong>{t("privateArea")}</strong><small>{t("privateDescription")}</small></div></div>
+        <div className="sidebar-footer">LexShield AI <span>v0.1.0</span></div>
       </div>
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="breadcrumbs"><span>Área de trabalho</span><ChevronRight size={15}/>
-          <strong>{view === "home" ? "Visão geral" : view === "settings" ? "Configurações" : view === "detail" ? "Resultado" : "Histórico"}</strong></div>
+        <div className="breadcrumbs"><span>{t("workspace")}</span><ChevronRight size={15}/>
+          <strong>{view === "home" ? t("overview") : view === "settings" ? t("settings") : view === "detail" ? t("result") : t("history")}</strong></div>
         <div className="mobile-brand"><Brand/></div>
         <div className="top-actions">
-          <button className="icon-button theme-toggle" aria-label={light ? "Ativar tema escuro" : "Ativar tema claro"}
+          <button className="icon-button theme-toggle" aria-label={light ? t("useDarkTheme") : t("useLightTheme")}
                   onClick={() => theme(!light)}>{light ? <Moon size={18}/> : <Sun size={18}/>}</button>
           <span className="top-divider"/>
           {user ? <div className="account">
@@ -233,9 +237,9 @@ export default function Workspace() {
             </button>
             {accountMenu && <div className="account-panel">
               <strong>{user.name}</strong><small>{user.email}</small>
-              <button className="text-button" onClick={logout}><LogOut size={17}/> Sair da conta</button>
+              <button className="text-button" onClick={logout}><LogOut size={17}/> {t("signOut")}</button>
             </div>}
-          </div> : <button className="button secondary sign-in" disabled={!ready} onClick={() => setAuth(true)}><UserRound size={16}/> Entrar</button>}
+          </div> : <button className="button secondary sign-in" disabled={!ready} onClick={() => setAuth(true)}><UserRound size={16}/> {t("signIn")}</button>}
         </div>
       </header>
       <main id="workspace-main" className="main">
@@ -244,90 +248,104 @@ export default function Workspace() {
         {notice && <div className="banner notice" role="status">{notice}</div>}
         {view === "home" && <>
           <div className="page-heading">
-            <div><h1>Visão geral</h1><p className="muted">{user ? `Olá, ${user.name.split(" ")[0]}. Seus documentos e análises em um só lugar.` : "Seu espaço para ler e entender documentos."}</p></div>
-            <button className="button secondary heading-action" onClick={() => start({kind:"file"})}><Plus size={18}/> Nova análise</button>
+            <div><h1>{t("overview")}</h1><p className="muted">{user ? t("greeting", {name: user.name.split(" ")[0]}) : t("workspaceDescription")}</p></div>
+            <button className="button secondary heading-action" onClick={() => start({kind:"file"})}><Plus size={18}/> {t("newAnalysis")}</button>
           </div>
           <Hero onNew={() => {
             uploadRef.current?.focus();
             uploadRef.current?.scrollIntoView({block: "nearest"});
           }}/>
           <section className="import-section" aria-labelledby="import-title">
-            <h2 id="import-title">Nova análise</h2>
-            <p className="muted section-description">Escolha como adicionar seu documento.</p>
+            <h2 id="import-title">{t("newAnalysis")}</h2>
+            <p className="muted section-description">{t("chooseInput")}</p>
             <div className="import-grid">
               <button ref={uploadRef} className={dragging ? "import-card upload-card dragging" : "import-card upload-card"}
                       onDragOver={event => { event.preventDefault(); setDragging(true); }}
                       onDragLeave={() => setDragging(false)} onDrop={drop} onClick={() => start({kind:"file"})}>
                 <span className="tile-icon"><UploadCloud size={22}/></span>
-                <span className="import-copy"><strong>Importar arquivo</strong><span>Arraste um arquivo ou clique para selecionar</span>
-                  <small>PDF, PNG ou JPEG · até {capabilities?.max_upload_mb ?? 25} MB</small></span>
+                <span className="import-copy"><strong>{t("importFile")}</strong><span>{t("dropFile")}</span>
+                  <small>{t("fileLimit", {size: capabilities?.max_upload_mb ?? 25})}</small></span>
                 <ArrowUpRight className="import-arrow" size={18}/>
               </button>
               <button className="import-card" onClick={() => start({kind:"text"})}>
                 <span className="tile-icon"><ClipboardPaste size={21}/></span>
-                <span className="import-copy"><strong>Colar texto</strong><span>Analise cláusulas ou documentos copiados</span>
-                  <small>Até 100 mil caracteres</small></span>
+                <span className="import-copy"><strong>{t("pasteText")}</strong><span>{t("pasteDescription")}</span>
+                  <small>{t("textLimit")}</small></span>
                 <ArrowUpRight className="import-arrow" size={18}/>
               </button>
             </div>
           </section>
           <section className="recent" aria-labelledby="recent-title">
-            <div className="section-heading"><h2 id="recent-title">Análises recentes</h2>
-              <button className="text-button" onClick={() => go("history")}>Ver histórico <ChevronRight size={16}/></button></div>
+            <div className="section-heading"><h2 id="recent-title">{t("recentAnalyses")}</h2>
+              <button className="text-button" onClick={() => go("history")}>{t("viewHistory")} <ChevronRight size={16}/></button></div>
             <div className="panel">{docs.length ? <DocumentRows docs={docs.slice(0, 4)} onOpen={openDoc}/> :
               <div className="empty-state"><span className="empty-icon"><FileText size={23}/></span>
-                <strong>Nenhuma análise recente</strong>
-                <span>{user ? "Os resultados aparecem aqui depois que você adiciona um documento." : "Entre na sua conta e envie seu primeiro documento."}</span></div>}</div>
+                <strong>{t("noRecent")}</strong>
+                <span>{user ? t("recentEmpty") : t("signInFirst")}</span></div>}</div>
           </section>
         </>}
         {view === "history" && <>
           <div className="page-heading">
-            <div><h1>Histórico</h1><p className="muted">Acesse análises salvas e temporárias.</p></div>
-            <button className="button primary" onClick={() => start({kind:"file"})}><Plus size={17}/> Nova análise</button>
+            <div><h1>{t("history")}</h1><p className="muted">{t("historyDescription")}</p></div>
+            <button className="button primary" onClick={() => start({kind:"file"})}><Plus size={17}/> {t("newAnalysis")}</button>
           </div>
-          {user && <label className="search"><Search size={18}/><input value={query} aria-label="Buscar pelo título"
-            placeholder="Buscar pelo título" maxLength={160} onChange={e => {setQuery(e.target.value); setOffset(0);}}/></label>}
+          {user && <label className="search"><Search size={18}/><input value={query} aria-label={t("searchTitle")}
+            placeholder={t("searchTitle")} maxLength={160} onChange={e => {setQuery(e.target.value); setOffset(0);}}/></label>}
           <section className="panel">{user && docs.length ? <DocumentRows docs={docs} onOpen={openDoc}/> :
             <div className="empty-state"><span className="empty-icon"><Clock3 size={24}/></span>
-              <strong>{query ? "Nenhum documento encontrado" : "Nenhuma análise para exibir"}</strong>
-              {!user && <button className="text-button" onClick={() => setAuth(true)}>Entrar na conta <ArrowRight size={17}/></button>}
+              <strong>{query ? t("noDocuments") : t("noAnalyses")}</strong>
+              {!user && <button className="text-button" onClick={() => setAuth(true)}>{t("signInAccount")} <ArrowRight size={17}/></button>}
             </div>}</section>
           {user && (offset > 0 || more) && <div className="pagination">
-            <button className="button secondary" disabled={!offset} onClick={() => setOffset(offset - 15)}>Anterior</button>
-            <button className="button secondary" disabled={!more} onClick={() => setOffset(offset + 15)}>Próxima</button>
+            <button className="button secondary" disabled={!offset} onClick={() => setOffset(offset - 15)}>{t("previous")}</button>
+            <button className="button secondary" disabled={!more} onClick={() => setOffset(offset + 15)}>{t("next")}</button>
           </div>}
         </>}
         {view === "settings" && <>
-          <div className="page-heading"><div><h1>Configurações</h1><p className="muted">Gerencie suas preferências.</p></div></div>
-          <section className="panel settings-panel"><h2>Aparência</h2>
-            <p className="muted">Escolha o tema neste navegador.</p>
-            <div className="settings-actions"><button aria-pressed={!light} className="button secondary" onClick={() => theme(false)}><Moon size={17}/> Escuro</button>
-              <button aria-pressed={light} className="button secondary" onClick={() => theme(true)}><Sun size={17}/> Claro</button></div></section>
-          <section className="panel settings-panel"><h2>Conta</h2>
-            {user ? <><p>{user.name} · {user.email}</p><button className="button secondary" onClick={logout}><LogOut size={17}/> Sair</button></> :
-              <button className="button primary" onClick={() => setAuth(true)}>Entrar</button>}</section>
+          <div className="page-heading"><div><h1>{t("settings")}</h1><p className="muted">{t("settingsDescription")}</p></div></div>
+          <section className="panel settings-panel"><h2>{t("appearance")}</h2>
+            <p className="muted">{t("themeDescription")}</p>
+            <div className="settings-actions"><button aria-pressed={!light} className="button secondary" onClick={() => theme(false)}><Moon size={17}/> {t("dark")}</button>
+              <button aria-pressed={light} className="button secondary" onClick={() => theme(true)}><Sun size={17}/> {t("light")}</button></div></section>
+          <section className="panel settings-panel">
+            <h2><label htmlFor="interface-language">{t("interfaceLanguage")}</label></h2>
+            <p id="interface-language-description" className="muted">{t("interfaceLanguageDescription")}</p>
+            <select id="interface-language" aria-describedby="interface-language-description"
+                    value={locale} onChange={event => {
+                      setLocale(event.target.value === "en" ? "en" : "pt-BR");
+                      setDocs([]);
+                      setErr("");
+                      setNotice("");
+                    }}>
+              <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
+              <option value="en" lang="en">English</option>
+            </select>
+          </section>
+          <section className="panel settings-panel"><h2>{t("account")}</h2>
+            {user ? <><p>{user.name} · {user.email}</p><button className="button secondary" onClick={logout}><LogOut size={17}/> {t("signOutShort")}</button></> :
+              <button className="button primary" onClick={() => setAuth(true)}>{t("signIn")}</button>}</section>
         </>}
         {view === "detail" && active && <ResultView key={active.id} doc={active} onBack={() => {
           go(origin); setRevision(value => value + 1);
         }} onDelete={() => setDeleteOpen(true)} onCancel={cancelDoc}/>}
         <footer className="main-footer"><span>LexShield AI · Nyx Project R</span>
-          <button className="text-button" onClick={() => setHelp(true)}><ShieldCheck size={15}/> Privacidade e limites</button></footer>
+          <button className="text-button" onClick={() => setHelp(true)}><ShieldCheck size={15}/> {t("privacy")}</button></footer>
       </main>
     </div>
     {auth && <AuthForm onClose={() => {setAuth(false); setDraft(null);}}
                        onSuccess={profile => {setUser(profile); setAuth(false); setErr("");}}/>}
     {!auth && draft && user && <SubmitForm draft={draft} capabilities={capabilities}
       onClose={() => setDraft(null)} onSuccess={doc => {setDraft(null); openDoc(doc);}}/>}
-    {deleteOpen && active && <Modal title="Excluir documento?" description="O documento, o texto extraído e sua análise serão removidos do histórico."
+    {deleteOpen && active && <Modal title={t("deleteConfirm")} description={t("deleteDescription")}
                                    onClose={() => {if (!deleting) setDeleteOpen(false);}}>
-      <div className="settings-actions"><button className="button secondary" disabled={deleting} onClick={() => setDeleteOpen(false)}>Voltar</button>
-        <button className="button danger" disabled={deleting} onClick={deleteDoc}>{deleting ? "Excluindo…" : "Excluir documento"}</button></div>
+      <div className="settings-actions"><button className="button secondary" disabled={deleting} onClick={() => setDeleteOpen(false)}>{t("back")}</button>
+        <button className="button danger" disabled={deleting} onClick={deleteDoc}>{deleting ? t("deleting") : t("deleteDocument")}</button></div>
     </Modal>}
-    {help && <Modal title="Privacidade e limites" onClose={() => setHelp(false)}>
+    {help && <Modal title={t("privacy")} onClose={() => setHelp(false)}>
       <div className="help-copy muted">
-        <p>Você escolhe se deseja guardar o resultado no histórico. Por padrão, os documentos expiram após {capabilities?.temp_hours ?? 24} horas. Você pode excluí-los a qualquer momento pelo histórico.</p>
-        <p>A triagem por regras é local. Quando disponível e autorizada para o documento, a análise complementar envia texto com redação limitada de dados pessoais à OpenAI.</p>
-        <p>Use as citações para conferir o contexto no documento. A leitura é informativa. Para decisões jurídicas, consulte um profissional habilitado.</p>
+        <p>{t("retentionHelp", {hours: capabilities?.temp_hours ?? 24})}</p>
+        <p>{t("localScreening")}</p>
+        <p>{t("helpEvidence")}</p>
       </div>
     </Modal>}
   </div>;

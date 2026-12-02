@@ -64,3 +64,23 @@ test("PDF de duas páginas abre o trecho na página correta", async ({page}) => 
   await page.getByRole("dialog").getByRole("button", {name: "Excluir documento"}).click();
   await expect(page.getByRole("status")).toHaveText("Documento excluído.");
 });
+
+
+test("idioma alterna para inglês e continua após recarregar", async ({page}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", {name: "Visão geral"})).toBeVisible();
+  await page.getByRole("button", {name: "Configurações"}).click();
+  await expect(page.getByLabel("Idioma da interface")).toHaveValue("pt-BR");
+  await page.getByLabel("Idioma da interface").selectOption("en");
+  await expect(page.getByRole("heading", {name: "Settings"})).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.reload();
+  await expect(page.getByRole("heading", {name: "Overview"})).toBeVisible();
+  await page.getByRole("button", {name: /Paste text/}).click();
+  await expect(page.getByRole("dialog", {name: "Sign in to LexShield AI"})).toBeVisible();
+  await page.getByRole("button", {name: "Close"}).click();
+  await page.getByRole("button", {name: "Settings"}).click();
+  await page.getByLabel("Interface language").selectOption("pt-BR");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page.getByRole("heading", {name: "Configurações"})).toBeVisible();
+});

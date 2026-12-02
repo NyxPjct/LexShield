@@ -1,15 +1,15 @@
-name: Windows Beta 3
+name: Windows Release
 
 on:
   push:
     branches:
-      - release/v0.1.0-beta.3
+      - release/v0.1.0
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-v0.1.0-beta.3
+  group: windows-v0.1.0
   cancel-in-progress: true
 
 jobs:
@@ -88,7 +88,7 @@ jobs:
           UV_PYTHON: '3.12'
         run: |
           $ErrorActionPreference = 'Stop'
-          $installer = Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-beta.3-x64.exe'
+          $installer = Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-x64.exe'
           $destination = Join-Path $env:RUNNER_TEMP 'lexshield-installed'
           $install = Start-Process $installer -ArgumentList "/S /D=$destination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Instalador retornou $($install.ExitCode)" }
@@ -108,31 +108,72 @@ jobs:
           if ((Get-Content $env:LEXSHIELD_SMOKE_RESULT -Raw).Trim() -ne 'PASS') { throw 'Teste sem confirmação' }
           (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $installer.Path.Split('\')[-1] |
             Set-Content -Encoding ascii 'apps/desktop/dist/SHA256SUMS.txt'
+      - name: Validar atualização da Beta 3 e preferência de idioma
+        id: upgrade
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $destination = Join-Path $env:RUNNER_TEMP 'lexshield-installed'
+          $app = Join-Path $destination 'LexShield AI.exe'
+          $installer = (Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-x64.exe').Path
+          $previous = Join-Path $env:RUNNER_TEMP 'LexShield-AI-Setup-0.1.0-beta.3-x64.exe'
+          gh release download v0.1.0-beta.3 --pattern 'LexShield-AI-Setup-0.1.0-beta.3-x64.exe' --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar a Beta 3 para o teste' }
+          Remove-Item Env:GH_TOKEN
+          if ((Get-FileHash $previous -Algorithm SHA256).Hash.ToLowerInvariant() -ne '8821364dde269469ccca59e74d7bfdfbd3c66a48732ffb8f453675f8d70499fe') {
+            throw 'O instalador da Beta 3 não corresponde ao SHA-256 esperado'
+          }
+
+          function Install-App([string] $file) {
+            $install = Start-Process $file -ArgumentList "/S /D=$destination" -Wait -PassThru
+            if ($install.ExitCode -ne 0) { throw "Instalador retornou $($install.ExitCode)" }
+          }
+
+          function Test-App([string] $mode) {
+            $process = Start-Process $app -ArgumentList '--remote-debugging-port=9357','--disable-gpu' -PassThru
+            try {
+              node apps/desktop/scripts/windows-upgrade.cjs $mode 2>&1 |
+                Tee-Object -Append -FilePath "$env:RUNNER_TEMP/lexshield-upgrade.txt"
+              if ($LASTEXITCODE -ne 0) { throw "Teste de atualização falhou em $mode" }
+              if (!$process.WaitForExit(30000)) { throw "O aplicativo não encerrou após $mode" }
+            } finally {
+              if (!$process.HasExited) { $process.Kill() }
+            }
+          }
+
+          Install-App $previous
+          Test-App seed
+          Install-App $installer
+          Test-App verify
+          Test-App restart
       - name: Publicar instalador verificado
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=v0.1.0-beta.3
-          installer=LexShield-AI-Setup-0.1.0-beta.3-x64.exe
+          tag=v0.1.0
+          installer=LexShield-AI-Setup-0.1.0-x64.exe
           cat > /tmp/release.md <<'NOTES'
-          Installable LexShield AI beta for Windows 10 and 11 (x64).
+          LexShield AI 0.1.0 for Windows 10 and 11 (x64).
 
-          Download `LexShield-AI-Setup-0.1.0-beta.3-x64.exe`. Open LexShield AI and import the sample contract to test the workflow. Choose the document language separately from its jurisdiction.
+          Download `LexShield-AI-Setup-0.1.0-x64.exe`. Open LexShield AI and import the sample contract to test the workflow. Brazilian Portuguese is the default interface language. Choose English under **Configurações → Idioma da interface** (Settings → Interface language).
 
           OCR and offline rule-based screening cover Portuguese, English, Spanish, French, German and Italian. Findings quote the original wording. For contracts governed outside Brazil, screening is based on the document itself.
 
-          This prerelease installer is unsigned. Compare its SHA-256 with `SHA256SUMS.txt` before running it.
+          This installer is unsigned. Compare its SHA-256 with `SHA256SUMS.txt` before running it.
           NOTES
           if gh release view "$tag" --json url >/dev/null; then
             test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
             gh release upload "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf --clobber
           else
             gh release create "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf \
-              --target "$GITHUB_SHA" --prerelease --title 'LexShield AI 0.1.0 Beta 3 — Windows' --notes-file /tmp/release.md
+              --target "$GITHUB_SHA" --title 'LexShield AI 0.1.0 — Windows' --notes-file /tmp/release.md
           fi
-          release_url="$(gh release view "$tag" --json isPrerelease,url,assets --jq "select(.isPrerelease and any(.assets[]; .name == \"$installer\" and .size > 0)) | .url")"
+          release_url="$(gh release view "$tag" --json isPrerelease,url,assets --jq "select((.isPrerelease | not) and any(.assets[]; .name == \"$installer\" and .size > 0)) | .url")"
           test -n "$release_url"
           ref=refs/notes/lexshield-releases
           if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
@@ -141,7 +182,7 @@ jobs:
       - name: Registrar resultado do build Windows
         if: always()
         env:
-          SUMMARY: "status=${{ job.status }} web=${{ steps.web.outcome }} engine=${{ steps.engine.outcome }} ocr=${{ steps.ocr.outcome }} probe=${{ steps.probe.outcome }} nsis=${{ steps.nsis.outcome }} teste=${{ steps.verify.outcome }} release=${{ steps.publish.outcome }}"
+          SUMMARY: "status=${{ job.status }} web=${{ steps.web.outcome }} engine=${{ steps.engine.outcome }} ocr=${{ steps.ocr.outcome }} probe=${{ steps.probe.outcome }} nsis=${{ steps.nsis.outcome }} teste=${{ steps.verify.outcome }} upgrade=${{ steps.upgrade.outcome }} release=${{ steps.publish.outcome }}"
         run: |
           ref=refs/notes/lexshield-windows-builds
           if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
@@ -154,6 +195,9 @@ jobs:
           fi
           if test -f "$RUNNER_TEMP/lexshield-ocr-error.txt"; then
             cat "$RUNNER_TEMP/lexshield-ocr-error.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          if test -f "$RUNNER_TEMP/lexshield-upgrade.txt"; then
+            tail -25 "$RUNNER_TEMP/lexshield-upgrade.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
           fi
           if test -f "$RUNNER_TEMP/lexshield-smoke.txt"; then
             cat "$RUNNER_TEMP/lexshield-smoke.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"

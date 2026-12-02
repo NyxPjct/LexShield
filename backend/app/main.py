@@ -1,3 +1,5 @@
+import os
+from secrets import compare_digest
 from typing import Annotated
 
 from fastapi import Cookie, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
@@ -32,6 +34,7 @@ app = FastAPI(
     redoc_url=None,
 )
 API = "/api/v1"
+DESKTOP_TOKEN = os.getenv("LEXSHIELD_DESKTOP_TOKEN", "")
 
 
 @app.exception_handler(RequestValidationError)
@@ -41,6 +44,10 @@ async def validation_error(_request: Request, _error: RequestValidationError) ->
 
 @app.middleware("http")
 async def protect_requests(request: Request, call_next):
+    if DESKTOP_TOKEN:
+        token = request.headers.get("x-lexshield-desktop", "").encode()
+        if not compare_digest(token, DESKTOP_TOKEN.encode()):
+            return JSONResponse({"detail": "Acesso restrito ao aplicativo local."}, status_code=403)
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         if request.headers.get("x-lexshield-request") != "1":
             return JSONResponse({"detail": "Origem da solicitação inválida."}, status_code=403)

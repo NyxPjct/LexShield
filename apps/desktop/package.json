@@ -1,0 +1,25 @@
+{
+  "name": "lexshield-desktop",
+  "version": "0.1.0-beta.2",
+  "description": "LexShield AI para Windows",
+  "author": "Nyx Project R",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "package:win": "electron-builder --win nsis --x64 --publish never",
+    "check": "node --check main.cjs && node --check smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "br.com.nyxprojectr.lexshield",
+    "productName": "LexShield AI",
+    "artifactName": "LexShield-AI-Setup-${version}-x64.${ext}",
+    "files": ["main.cjs", "smoke.cjs", "package.json"],
+    "extraResources": [{"from": "stage/", "to": "lexshield/"}],
+    "win": {"target": ["nsis"], "signAndEditExecutable": false},
+    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true}
+  }
+}

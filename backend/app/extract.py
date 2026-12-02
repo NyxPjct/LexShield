@@ -3,9 +3,10 @@
 import csv
 import io
 import json
-import resource
+import os
 import subprocess
 import sys
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -26,17 +27,46 @@ class ExtractionError(Exception):
 def ocr(image: Image.Image) -> tuple[str, str, float | None]:
     image = image.convert("RGB")
     image.thumbnail((2400, 2400))
-    file = io.BytesIO()
-    image.save(file, format="PNG")
     try:
-        output = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", OCR_LANG, "tsv"],
-            input=file.getvalue(),
-            capture_output=True,
-            check=True,
-            timeout=16,
-        ).stdout.decode("utf-8", errors="replace")
-    except (OSError, subprocess.SubprocessError):
+        with tempfile.TemporaryDirectory(prefix="ocr-") as directory:
+            raster = Path(directory) / "page.png"
+            result = Path(directory) / "result"
+            image.save(raster)
+            command = [
+                os.getenv("LEXSHIELD_TESSERACT", "tesseract"),
+                str(raster),
+                str(result),
+                "-l",
+                OCR_LANG,
+                "-c",
+                "tessedit_create_tsv=1",
+            ]
+            if tessdata := os.getenv("TESSDATA_PREFIX"):
+                command.extend(["--tessdata-dir", tessdata])
+            # A frozen engine changes the DLL search path for Windows children.
+            # Restore the normal loader search for the separate Tesseract bundle.
+            if os.name == "nt" and getattr(sys, "frozen", False):
+                import ctypes
+
+                if not ctypes.windll.kernel32.SetDllDirectoryW(None):
+                    return "", "ocr_unavailable", None
+                try:
+                    run_tesseract(command)
+                finally:
+                    ctypes.windll.kernel32.SetDllDirectoryW(sys._MEIPASS)
+            else:
+                run_tesseract(command)
+            output = result.with_suffix(".tsv").read_text(encoding="utf-8")
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        if diagnostics := os.getenv("LEXSHIELD_OCR_DIAGNOSTICS"):
+            executable = Path(os.getenv("LEXSHIELD_TESSERACT", "tesseract"))
+            language = Path(os.getenv("TESSDATA_PREFIX", "")) / f"{OCR_LANG}.traineddata"
+            Path(diagnostics).write_text(
+                f"OCR error={type(error).__name__} returncode={getattr(error, 'returncode', None)} "
+                f"winerror={getattr(error, 'winerror', None)} exe={executable.is_file()} "
+                f"model={language.is_file()}\n",
+                encoding="utf-8",
+            )
         return "", "ocr_unavailable", None
     words = [
         row
@@ -55,6 +85,17 @@ def ocr(image: Image.Image) -> tuple[str, str, float | None]:
         "\n".join(" ".join(line) for line in lines.values()),
         "ocr",
         round(max(0, sum(confidence) / len(confidence)) / 100, 2),
+    )
+
+
+def run_tesseract(command: list[str]) -> None:
+    subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=True,
+        timeout=16,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 
@@ -121,12 +162,15 @@ def extract_pdf(source: Path, output: Path) -> list[dict]:
 def main() -> None:
     source, output = map(Path, sys.argv[1:3])
     mime = sys.argv[3]
-    resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
-    resource.setrlimit(resource.RLIMIT_CPU, (45, 46))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (32 * 1024**2, 32 * 1024**2))
+    if os.name != "nt":
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2, 768 * 1024**2))
+        resource.setrlimit(resource.RLIMIT_CPU, (45, 46))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (32 * 1024**2, 32 * 1024**2))
     try:
         if mime == "text/plain":
-            pages = [record(output, 1, source.read_text(), "text", None, None)]
+            pages = [record(output, 1, source.read_text(encoding="utf-8"), "text", None, None)]
         elif mime == "application/pdf":
             pages = extract_pdf(source, output)
         else:

@@ -4,6 +4,8 @@ from sqlalchemy import URL
 
 
 def database_url() -> str | URL:
+    if local_db := os.getenv("LEXSHIELD_LOCAL_DB"):
+        return URL.create("sqlite", database=local_db)
     if url := os.getenv("DATABASE_URL"):
         return url
     if host := os.getenv("DB_HOST"):

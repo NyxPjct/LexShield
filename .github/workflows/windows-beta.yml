@@ -1,0 +1,159 @@
+name: Windows Beta 2
+
+on:
+  push:
+    branches:
+      - release/v0.1.0-beta.2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-v0.1.0-beta.2
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.9'
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: ''
+          auto-activate: false
+      - name: Build da interface
+        id: web
+        run: |
+          npm ci --prefix apps/web
+          LEXSHIELD_DESKTOP_BUILD=1 NEXT_TELEMETRY_DISABLED=1 npm run build --prefix apps/web
+          node apps/desktop/scripts/stage-web.cjs
+      - name: Empacotar o motor Python
+        id: engine
+        env:
+          UV_PYTHON: '3.12'
+        run: uv run --directory backend --locked --no-dev --with pyinstaller==6.22.3 python ../apps/desktop/scripts/build-engine.py
+      - uses: actions/cache/restore@v4
+        id: ocr_cache
+        with:
+          path: apps/desktop/stage/ocr
+          key: lexshield-windows-ocr-${{ hashFiles('apps/desktop/scripts/stage-ocr.ps1') }}
+      - name: Empacotar OCR em português
+        id: ocr
+        if: steps.ocr_cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: apps/desktop/scripts/stage-ocr.ps1 -Prefix "${{ runner.temp }}/lexshield-ocr"
+      - uses: actions/cache/save@v4
+        if: steps.ocr_cache.outputs.cache-hit != 'true'
+        with:
+          path: apps/desktop/stage/ocr
+          key: ${{ steps.ocr_cache.outputs.cache-primary-key }}
+      - name: Verificar dependências DLL do OCR
+        shell: pwsh
+        env:
+          UV_PYTHON: '3.12'
+        run: |
+          uv run --directory backend --locked --no-dev --with pefile==2024.8.26 python ../apps/desktop/scripts/win-ocr-runtime.py ../apps/desktop/stage/ocr "$env:RUNNER_TEMP/lexshield-dll-note.txt"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependências do OCR incompletas' }
+      - name: Verificar OCR do motor empacotado
+        id: probe
+        shell: pwsh
+        env:
+          UV_PYTHON: '3.12'
+        run: apps/desktop/scripts/verify-ocr.ps1 -TemporaryDirectory "${{ runner.temp }}"
+      - name: Gerar instalador Windows x64
+        id: nsis
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci --prefix apps/desktop
+          node apps/desktop/node_modules/electron/install.js
+          npm run check --prefix apps/desktop
+          npm run package:win --prefix apps/desktop
+      - name: Instalar e testar PDF, OCR e exclusão
+        id: verify
+        shell: pwsh
+        env:
+          UV_PYTHON: '3.12'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Resolve-Path 'apps/desktop/dist/LexShield-AI-Setup-0.1.0-beta.2-x64.exe'
+          $destination = Join-Path $env:RUNNER_TEMP 'lexshield-installed'
+          $install = Start-Process $installer -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Instalador retornou $($install.ExitCode)" }
+          apps/desktop/scripts/verify-ocr.ps1 -TemporaryDirectory $env:RUNNER_TEMP -Root "$destination/resources/lexshield" -RunName installed
+          $env:LEXSHIELD_SMOKE_PDF = Resolve-Path 'apps/web/tests/fixtures/contrato-ficticio.pdf'
+          $env:LEXSHIELD_SMOKE_IMAGE = Join-Path $env:RUNNER_TEMP 'lexshield-ficticio.png'
+          $env:LEXSHIELD_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'lexshield-smoke.txt'
+          $application = Start-Process "$destination/LexShield AI.exe" -ArgumentList '--smoke-test','--disable-gpu' -PassThru
+          if (!$application.WaitForExit(150000)) { $application.Kill(); throw 'O teste do aplicativo excedeu o prazo' }
+          if (Test-Path $env:LEXSHIELD_SMOKE_RESULT) { Get-Content $env:LEXSHIELD_SMOKE_RESULT }
+          if ($application.ExitCode -ne 0 -or !(Test-Path $env:LEXSHIELD_SMOKE_RESULT)) {
+            throw "Teste do aplicativo falhou: $($application.ExitCode)"
+          }
+          if ((Get-Content $env:LEXSHIELD_SMOKE_RESULT -Raw).Trim() -ne 'PASS') { throw 'Teste sem confirmação' }
+          (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $installer.Path.Split('\')[-1] |
+            Set-Content -Encoding ascii 'apps/desktop/dist/SHA256SUMS.txt'
+      - name: Publicar instalador verificado
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=v0.1.0-beta.2
+          installer=LexShield-AI-Setup-0.1.0-beta.2-x64.exe
+          cat > /tmp/release.md <<'NOTES'
+          Beta instalável do LexShield AI para Windows 10/11 x64.
+
+          Baixe o instalador `LexShield-AI-Setup-0.1.0-beta.2-x64.exe`, instale e abra LexShield AI. Crie uma conta local e importe o contrato fictício para testar.
+
+          O aplicativo inclui o motor de análise, OCR em português, prévias por página, evidências, histórico, cancelamento e exclusão. A triagem funciona offline. A integração OpenAI é opcional e depende de configuração própria.
+
+          Este pré-lançamento usa um instalador sem certificado de assinatura de código. Compare o SHA-256 com o arquivo da release antes de executar.
+          NOTES
+          if gh release view "$tag" --json url >/dev/null; then
+            test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
+            gh release upload "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf --clobber
+          else
+            gh release create "$tag" "apps/desktop/dist/$installer" apps/desktop/dist/SHA256SUMS.txt apps/web/tests/fixtures/contrato-ficticio.pdf \
+              --target "$GITHUB_SHA" --prerelease --title 'LexShield AI 0.1.0 Beta 2 — Windows' --notes-file /tmp/release.md
+          fi
+          release_url="$(gh release view "$tag" --json isPrerelease,url,assets --jq "select(.isPrerelease and any(.assets[]; .name == \"$installer\" and .size > 0)) | .url")"
+          test -n "$release_url"
+          ref=refs/notes/lexshield-releases
+          if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com notes --ref="$ref" add -f -m "$release_url" "$GITHUB_SHA"
+          git push origin "$ref"
+      - name: Registrar resultado do build Windows
+        if: always()
+        env:
+          SUMMARY: "status=${{ job.status }} web=${{ steps.web.outcome }} engine=${{ steps.engine.outcome }} ocr=${{ steps.ocr.outcome }} probe=${{ steps.probe.outcome }} nsis=${{ steps.nsis.outcome }} teste=${{ steps.verify.outcome }} release=${{ steps.publish.outcome }}"
+        run: |
+          ref=refs/notes/lexshield-windows-builds
+          if git ls-remote --exit-code origin "$ref"; then git fetch origin "$ref:$ref"; fi
+          printf '%s\n' "$SUMMARY" > "$RUNNER_TEMP/lexshield-build-note.txt"
+          if test -f "$RUNNER_TEMP/lexshield-dll-note.txt"; then
+            cat "$RUNNER_TEMP/lexshield-dll-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          if test -f "$RUNNER_TEMP/lexshield-ocr-note.txt"; then
+            cat "$RUNNER_TEMP/lexshield-ocr-note.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          if test -f "$RUNNER_TEMP/lexshield-ocr-error.txt"; then
+            cat "$RUNNER_TEMP/lexshield-ocr-error.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          if test -f "$RUNNER_TEMP/lexshield-smoke.txt"; then
+            cat "$RUNNER_TEMP/lexshield-smoke.txt" >> "$RUNNER_TEMP/lexshield-build-note.txt"
+          fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com notes --ref="$ref" add -f -F "$RUNNER_TEMP/lexshield-build-note.txt" "$GITHUB_SHA"
+          git push origin "$ref"

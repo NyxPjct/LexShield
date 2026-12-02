@@ -1,5 +1,6 @@
 import io
 import shutil
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -15,6 +16,7 @@ from app.main import app
 
 PREFIX = "/api/v1"
 HEADERS = {"X-LexShield-Request": "1"}
+PDF_FIXTURE = Path(__file__).resolve().parents[2] / "apps/web/tests/fixtures/contrato-ficticio.pdf"
 TEXT = "Cláusula fictícia: 📄 existe multa por cancelamento antecipado."
 
 
@@ -60,7 +62,8 @@ def pdf_bytes(password=None):
         )
         stream = DecodedStreamObject()
         stream.set_data(f"BT /F1 14 Tf 30 440 Td ({text}) Tj ET".encode())
-        page[NameObject("/Contents")] = stream
+        # PDF streams must be indirect objects so that renderers can load them.
+        page.replace_contents(stream)
     if password:
         pdf.encrypt(password)
     output = io.BytesIO()
@@ -86,7 +89,7 @@ def test_pdf_evidence_isolation_and_deletion():
             "category": "rental",
             "jurisdiction": "BR",
         },
-        files={"file": ("fixture.pdf", pdf_bytes(), "application/pdf")},
+        files={"file": ("fixture.pdf", PDF_FIXTURE.read_bytes(), "application/pdf")},
     )
     assert uploaded.status_code == 202
     doc = run_job(a, uploaded.json())
@@ -98,7 +101,11 @@ def test_pdf_evidence_isolation_and_deletion():
     path = f"{PREFIX}/documents/{doc['id']}"
     page = a.get(f"{path}/pages/2").json()
     assert page["text"][cite["start"] : cite["end"]] == cite["quote"]
-    assert a.get(f"{path}/pages/2/preview").content.startswith(b"\xff\xd8")
+    preview = a.get(f"{path}/pages/2/preview")
+    assert preview.status_code == 200
+    assert preview.content.startswith(b"\xff\xd8")
+    with Image.open(io.BytesIO(preview.content)) as rendered:
+        assert rendered.convert("L").getextrema()[0] < 160, "The PDF preview is blank"
     for route in [path, f"{path}/pages/2", f"{path}/pages/2/preview"]:
         assert b.get(route).status_code == 404
     assert b.get(f"{PREFIX}/documents").json()["items"] == []

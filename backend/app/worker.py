@@ -64,29 +64,62 @@ def claim_scope(job: Document):
     return (Document.id == job.id, Document.lease == job.lease, Document.lease_until > now(), active())
 
 
+def extraction_path() -> str:
+    if os.name != "nt":
+        return os.defpath
+
+    paths: list[str] = []
+    if tesseract := os.getenv("LEXSHIELD_TESSERACT"):
+        paths.append(str(Path(tesseract).parent))
+    if windows := os.getenv("SYSTEMROOT"):
+        paths.extend([str(Path(windows) / "System32"), windows])
+    return os.pathsep.join(paths) or os.defpath
+
+
 def extract(job: Document) -> tuple[list[dict], list[Page]]:
     with tempfile.TemporaryDirectory(prefix="lexshield-") as folder:
         path = Path(folder)
         source = path / "input"
         source.write_bytes(job.content)
         safe_env = {
-            "PATH": os.defpath,
+            "PATH": extraction_path(),
             "MAX_DOCUMENT_PAGES": str(MAX_PAGES),
             "OCR_LANG": OCR_LANG,
             "OMP_THREAD_LIMIT": "1",
             "TMPDIR": folder,
+            "TMP": folder,
+            "TEMP": folder,
         }
-        if tessdata := os.getenv("TESSDATA_PREFIX"):
-            safe_env["TESSDATA_PREFIX"] = tessdata
+        for name in (
+            "TESSDATA_PREFIX",
+            "LEXSHIELD_TESSERACT",
+            "LEXSHIELD_OCR_DIAGNOSTICS",
+            "SYSTEMROOT",
+            "WINDIR",
+            "SystemDrive",
+            "COMSPEC",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "PROGRAMDATA",
+        ):
+            if value := os.getenv(name):
+                safe_env[name] = value
+        command = (
+            [sys.executable, "extract"]
+            if getattr(sys, "frozen", False)
+            else [sys.executable, "-m", "app.extract"]
+        )
         try:
             subprocess.run(
-                [sys.executable, "-m", "app.extract", str(source), folder, job.media_type],
+                [*command, str(source), folder, job.media_type],
                 env=safe_env,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=75,
                 check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except subprocess.TimeoutExpired:
             raise ProcessingError("extraction_timeout") from None
